@@ -15,6 +15,7 @@ _generate-fun-swagger:
 _generate-templ:
     just _title "Generate" "Template Files"
     just _templ common/ui
+    # Match the frontend build so generated source paths stay identical.
     just _templ components/learn/frameworks/frontend
     just _templ components/kohan
     just format

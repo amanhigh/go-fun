@@ -130,7 +130,6 @@ This repository follows the philosophy of Learning by Doing. It includes plays, 
  			- New Module run `go mod init github.com/amanhigh/go-fun/components/fun-app` and to work using `go work use ./components/fun-app`
  			- Link Module to new Release using `go mod tidy` or `go get -u github.com/amanhigh/go-fun/models`
 			- Recursive Depdency Update `find . -name "go.mod" -execdir sh -c 'go get -u && go mod tidy';` (Run it in ProjectBase Dir)
-		- Check templ and TemplUI updates on demand without changing manifests: `go list -m -u github.com/a-h/templ github.com/templui/templui`; review their compatibility before upgrading.
 		- Tags
 			- See existing tags. `git tag | grep common`
 			- Tag New Release. `git tag common/v1.0.0` followed by `git push --tags`
