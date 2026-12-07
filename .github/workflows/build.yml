@@ -59,6 +59,27 @@ jobs:
           export GOTOOLCHAIN=local
           just setup
 
+      - name: CHECK -> Templ versions and generated files
+        run: |
+          export GOTOOLCHAIN=local
+          just check-templ-generated
+
+      - name: TEST -> UI rendering after generation
+        run: |
+          export GOTOOLCHAIN=local
+          just test target=./common/ui/layout
+          just test target=./common/ui/widgets
+          just test target=./components/kohan/ui/components
+          just test target=./components/kohan/ui/pages
+          just test target=./components/learn/frameworks/frontend/ui/components
+          just test target=./components/learn/frameworks/frontend/ui/pages
+          just test target=./components/learn/frameworks/frontend/demo
+
+      - name: BUILD -> Learn frontend
+        run: |
+          export GOTOOLCHAIN=local
+          just components/learn/frameworks/frontend/build
+
       - name: COVERAGE -> Report
         uses: codecov/codecov-action@v7
         with:
