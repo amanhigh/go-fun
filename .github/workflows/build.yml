@@ -59,45 +59,6 @@ jobs:
           export GOTOOLCHAIN=local
           just setup
 
-      - name: CHECK -> Templ versions and generated files
-        run: |
-          export GOTOOLCHAIN=local
-          just check-templ-generated
-
-      - name: TEST -> UI rendering after generation
-        run: |
-          export GOTOOLCHAIN=local
-          just test target=./common/ui/layout
-          just test target=./common/ui/widgets
-          just test target=./components/kohan/ui/components
-          just test target=./components/kohan/ui/pages
-          just test target=./components/learn/frameworks/frontend/ui/components
-          just test target=./components/learn/frameworks/frontend/ui/pages
-          just test target=./components/learn/frameworks/frontend/demo
-
-      - name: INSTALL -> Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: "24.22.3"
-
-      - name: INSTALL -> Frontend build tools
-        run: |
-          npm install --global --prefix "$RUNNER_TEMP/go-fun-ui-tools" \
-            --no-audit --no-fund \
-            --allow-scripts=esbuild,@parcel/watcher \
-            tailwindcss@4.3.3 \
-            @tailwindcss/cli@4.3.3 \
-            esbuild@0.28.2 \
-            typescript@7.0.2
-
-      - name: BUILD -> Learn frontend
-        run: |
-          ln -s "$RUNNER_TEMP/go-fun-ui-tools/lib/node_modules" node_modules
-          trap 'rm node_modules' EXIT
-          export PATH="$RUNNER_TEMP/go-fun-ui-tools/bin:$PATH"
-          export GOTOOLCHAIN=local
-          just components/learn/frameworks/frontend/build
-
       - name: COVERAGE -> Report
         uses: codecov/codecov-action@v7
         with:

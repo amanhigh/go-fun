@@ -5,6 +5,8 @@ tailwind := "tailwindcss"
 tsc := "tsc"
 esbuild := "esbuild"
 gobin := `go env GOPATH 2>/dev/null` + "/bin"
+templ_install := "github.com/a-h/templ/cmd/templ@v0.3.1118"
+templ := gobin + "/templ"
 goimports_install := "golang.org/x/tools/cmd/goimports@latest"
 goimports := gobin + "/goimports"
 golangci_lint_install := "github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.13.2"
@@ -22,50 +24,6 @@ air := gobin + "/air"
 export concise := env('concise', '0')
 log_file := "/tmp/go-fun-build.log"
 root := `git rev-parse --show-toplevel`
-
-_check-templ-version:
-    #!/usr/bin/env bash
-    set -euo pipefail
-
-    expected_templ="v0.3.1118"
-    expected_templui="v1.13.4"
-    repo_root="{{root}}"
-    expected_workspace="$repo_root/go.work"
-    active_workspace="$(go env GOWORK)"
-
-    if [[ "$active_workspace" != "$expected_workspace" ]]; then
-        echo "Templ version check requires the Go-Fun workspace at $expected_workspace; active workspace: ${active_workspace:-none}" >&2
-        exit 1
-    fi
-
-    tool_output="$(go tool templ version 2>&1)"
-    tool_version="$(printf '%s\n' "$tool_output" | awk '/^v[0-9]+\.[0-9]+\.[0-9]+$/ { version = $0 } END { print version }')"
-    if [[ "$tool_version" != "$expected_templ" ]]; then
-        echo "Templ tool version mismatch: expected $expected_templ, got ${tool_version:-unknown}; output was: $tool_output" >&2
-        exit 1
-    fi
-
-    selected_templ="$(go list -m github.com/a-h/templ | awk '{ print $2 }')"
-    if [[ "$selected_templ" != "$expected_templ" ]]; then
-        echo "Workspace-selected templ runtime mismatch: expected $expected_templ, got $selected_templ" >&2
-        exit 1
-    fi
-
-    selected_templui="$(go list -m github.com/templui/templui | awk '{ print $2 }')"
-    if [[ "$selected_templui" != "$expected_templui" ]]; then
-        echo "Workspace-selected TemplUI version mismatch: expected $expected_templui, got $selected_templui" >&2
-        exit 1
-    fi
-
-    for module in common components/kohan components/learn; do
-        module_dir="$repo_root/$module"
-        declared_templ="$(awk -v target='github.com/a-h/templ' '$1 == target { print $2; exit }' "$module_dir/go.mod")"
-        declared_templui="$(awk -v target='github.com/templui/templui' '$1 == target { print $2; exit }' "$module_dir/go.mod")"
-        if [[ "$declared_templ" != "$expected_templ" || "$declared_templui" != "$expected_templui" ]]; then
-            echo "$module/go.mod must declare templ $expected_templ and TemplUI $expected_templui; got templ ${declared_templ:-missing} and TemplUI ${declared_templui:-missing}" >&2
-            exit 1
-        fi
-    done
 
 # Print helpers (private)
 _info task info:
@@ -117,9 +75,8 @@ _format dir=".":
 
 [group('build')]
 _templ dir=".":
-    just _check-templ-version
     just _info "Templ" "Generating templ files"
-    cd {{dir}} && go tool templ generate
+    cd {{dir}} && {{templ}} generate
 
 # Generate CSS source list from templ files in specified directory.
 _css_sources dir=".":

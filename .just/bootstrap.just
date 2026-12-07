@@ -1,7 +1,5 @@
 [group('setup')]
 _setup-gotools:
-    just _title "SETUP" "Checking templ versions"
-    just _check-templ-version
     just _title "SETUP" "Installing ginkgo"
     GOBIN={{gobin}} go install {{ginkgo_install}}
     just _title "SETUP" "Installing golangci-lint"
@@ -12,6 +10,8 @@ _setup-gotools:
     GOBIN={{gobin}} go install {{goimports_install}}
     just _title "SETUP" "Installing mockery"
     GOBIN={{gobin}} go install {{mockery_install}}
+    just _title "SETUP" "Installing templ"
+    GOBIN={{gobin}} go install {{templ_install}}
     just _title "SETUP" "Installing air"
     GOBIN={{gobin}} go install {{air_install}}
     just _title "SETUP" "Installing deadcode"

@@ -130,6 +130,7 @@ This repository follows the philosophy of Learning by Doing. It includes plays, 
  			- New Module run `go mod init github.com/amanhigh/go-fun/components/fun-app` and to work using `go work use ./components/fun-app`
  			- Link Module to new Release using `go mod tidy` or `go get -u github.com/amanhigh/go-fun/models`
 			- Recursive Depdency Update `find . -name "go.mod" -execdir sh -c 'go get -u && go mod tidy';` (Run it in ProjectBase Dir)
+		- Check templ and TemplUI updates on demand without changing manifests: `go list -m -u github.com/a-h/templ github.com/templui/templui`; review their compatibility before upgrading.
 		- Tags
 			- See existing tags. `git tag | grep common`
 			- Tag New Release. `git tag common/v1.0.0` followed by `git push --tags`
@@ -139,17 +140,3 @@ This repository follows the philosophy of Learning by Doing. It includes plays, 
 		- Build Only - `just build` and `just components/fun-app/docker-build` (add `clean` to remove residue)
 		- Release - `just release v1.0.3` and `VER=v1.0.3 just components/fun-app/release-docker`
 		- Delete Release - `just unrelease v1.0.3` (Not Recommended)
-
-## Templ generation and runtime
-
-The `common`, `components/kohan`, and `components/learn` modules each declare `github.com/a-h/templ v0.3.1118` and `github.com/templui/templui v1.13.4`. The `common` module owns the `tool github.com/a-h/templ/cmd/templ` declaration. Shared generation uses `go tool templ` from the Go-Fun workspace; `just prepare` checks the tool version, workspace-selected runtime, and all three modules' declared versions.
-
-Check available updates on demand, without changing `go.mod` or `go.sum`:
-
-```sh
-go list -m -u github.com/a-h/templ github.com/templui/templui
-```
-
-Before choosing versions, review the [official templ releases](https://github.com/a-h/templ/releases), the [TemplUI v1.13.4 release](https://github.com/axadrn/shadcn-templ/releases/tag/v1.13.4), and its [v1.13.3 templ compatibility fix](https://github.com/axadrn/shadcn-templ/releases/tag/v1.13.3). Keep TemplUI on its compatible v1 module path for this repository; handle the v2 module-path migration as a separate project.
-
-For a future upgrade, choose exact compatible stable versions, update the templ and TemplUI requirements in all three runtime-owner `go.mod` files, and update the templ tool version in `common/go.mod`. Run `just _sync` and inspect every affected `go.mod`, `go.sum`, and `go.work.sum` change. Then run `just generate` to refresh the 31 owned generated Go files under `common/ui`, `components/kohan/ui`, and `components/learn/frameworks/frontend/ui`; run `just check-templ-generated`, the affected UI tests, and the Kohan and frontend component builds. Keep the generator, selected runtime, all three declared requirements, dependency graph, and generated files on the same templ version. Never install templ from a floating `@latest` command.
