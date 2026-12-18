@@ -75,6 +75,7 @@ func (h *SeatMessageHandlerImpl) HandleSeatAllocationFailedEvt(msg *message.Mess
 // HandleDeadLetteredAllocateSeatCmd publishes the allocation failure event.
 func (h *SeatMessageHandlerImpl) HandleDeadLetteredAllocateSeatCmd(msg *message.Message) error {
 	var cmd fun.AllocateSeatCmdV1
+	// BUG: [HIGH] Dead-letter recovery skips command validation, allowing invalid allocation requests to trigger cancellation of an existing enrollment.
 	if err := json.Unmarshal(msg.Payload, &cmd); err != nil {
 		return fmt.Errorf("unmarshal dead-lettered allocate seat cmd v1: %w", err)
 	}

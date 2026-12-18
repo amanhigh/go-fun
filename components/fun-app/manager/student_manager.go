@@ -116,6 +116,7 @@ func (p *StudentManager) UpdateStudent(c context.Context, id string, request fun
 	defer span.End()
 
 	err = p.Repository.UseOrCreateTx(ctx, func(c context.Context) (err common.HttpError) {
+		// BUG: [HIGH] Updating a missing student uses Save's insert fallback, creating a record instead of returning the documented 404.
 		err = p.Repository.Update(c, &student)
 		return
 	})

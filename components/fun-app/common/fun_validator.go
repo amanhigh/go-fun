@@ -8,6 +8,7 @@ import (
 	"github.com/rs/zerolog/log"
 )
 
+// BUG: [MEDIUM] The documented underscore character is missing from the name pattern, rejecting supported student names and filters.
 const NAME_REGEX = `^[0-9a-zA-Z- ]+$`
 
 var nameMatcher = regexp.MustCompile(NAME_REGEX)

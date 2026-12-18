@@ -33,6 +33,7 @@ var _ = Describe("SafeRead", func() {
 			writeValue = 5
 		)
 		BeforeEach(func() {
+			// BUG: [MEDIUM] The delayed writer can send after nested test setup closes the channel, causing an unrecovered goroutine panic.
 			go func() {
 				// Wait Sometime and send Channel Write
 				time.Sleep(4 * timeUnit)

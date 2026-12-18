@@ -33,6 +33,7 @@ func NewBaseCSVRepository[T any](filePath string) *BaseCSVRepositoryImpl[T] {
 
 func (b *BaseCSVRepositoryImpl[T]) GetAllRecords(ctx context.Context) (records []T, err common.HttpError) {
 	// Load records if needed
+	// BUG: [MEDIUM] The cache length is read without holding the lock while another goroutine may be initializing b.records.
 	if len(b.records) == 0 {
 		if err := b.loadRecords(ctx); err != nil {
 			return nil, err

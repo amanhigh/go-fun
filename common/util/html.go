@@ -23,6 +23,7 @@ type Page struct {
 
 func NewPageUsingClient(rawUrl string, client *resty.Client) (page *Page) {
 	response := ""
+	// BUG: [MEDIUM] SetResult does not populate the string for text/html responses, so the actual HTML body is discarded and an empty document is parsed.
 	if _, err := client.R().SetResult(&response).Get(rawUrl); err == nil {
 		if root, parseErr := html.Parse(strings.NewReader(response)); parseErr == nil {
 			doc := goquery.NewDocumentFromNode(root)
@@ -61,6 +62,7 @@ func (p *Page) ParseAnchor(anchor *goquery.Selection) (text, link string) {
 	var ok bool
 	text = anchor.Text()
 	if link, ok = anchor.Attr(HREF); ok {
+		// BUG: [MEDIUM] Documents created by NewPage have no URL, causing a nil-pointer panic when ParseAnchor resolves an href.
 		link = fmt.Sprintf("https://%v%v", p.Document.Url.Host, link)
 	}
 	return

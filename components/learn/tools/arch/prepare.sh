@@ -150,6 +150,7 @@ if [ -n "$disk" ]; then
   read confirm
   if [ "$confirm" == 'y' ]; then
     echo -en "\033[1;34m Partitioning $disk \033[0m \n";
+    # BUG: [HIGH] Partitioning failures are ignored, allowing subsequent formatting against an unintended or incomplete partition layout.
     parted "$disk" mklabel gpt
     parted "$disk" mkpart primary fat32 1MiB 301MiB
     parted "$disk" set 1 esp on
@@ -163,10 +164,12 @@ if [ -n "$disk" ]; then
   echo -en "\033[1;33m Format $boot and $root (y/N) ?\033[0m \n";
   read format
   if [ "$format" == 'y' ]; then
+    # BUG: [HIGH] EFI formatting failures are ignored, allowing the script to continue formatting and mounting the root partition on a disk with an unusable boot partition.
     mkfs.fat -F32 "$boot" -n BOOT
 
     if [ "$encrypt" == 'y' ]; then
       # --type luks2 has Limited Support in Grub
+      # BUG: [HIGH] LUKS formatting failures are ignored, allowing the script to open and format an existing encrypted volume as if it were newly created.
       cryptsetup luksFormat --type luks1 "$root"
     fi
   else
@@ -179,6 +182,7 @@ fi
 ## Unlock ##
 # A failed unlock stops here, so root never points at a mapper that did not open.
 if [ "$encrypt" == 'y' ]; then
+  # BUG: [HIGH] An existing cryptroot mapping is reused without verifying its backing device, potentially formatting or mounting the wrong partition.
   [ -e /dev/mapper/cryptroot ] || cryptsetup open "$root" cryptroot || exit $?
   root=/dev/mapper/cryptroot
 fi
@@ -186,12 +190,15 @@ fi
 ## Format Root ##
 # Confirmed formatting continues after unlocking.
 if [ "$format" == 'y' ]; then
+  # BUG: [HIGH] Root filesystem formatting failures do not stop subsequent mounting and subvolume creation on an existing filesystem.
   mkfs.btrfs "$root" -L ROOT
   #swapon /dev/sda3
 
   echo -en "\033[1;34m Creating Sub Partitions \033[0m \n";
   # A failed temp mount stops before any subvolume command runs.
+  # BUG: [HIGH] An existing /mnt mount bypasses mounting the selected root, allowing subvolume creation on an unrelated filesystem.
   mountpoint -q /mnt || mount "$root" /mnt || exit $?
+  # BUG: [MEDIUM] Subvolume creation failures are ignored, allowing later mount steps to proceed against missing subvolumes.
   btrfs sub cr /mnt/@
   btrfs sub cr /mnt/@home
   btrfs sub cr /mnt/@log
@@ -234,6 +241,7 @@ if [ "$encrypt" == 'y' ] && [ -n "$disk" ] && [ ! -f /mnt/root/crypt.keyfile ]; 
   read confirm
   if [ "$confirm" == 'y' ]; then
     echo -en "\033[1;34m Generating Crypt File \033[0m \n";
+    # BUG: [MEDIUM] Keyfile generation, permission, key enrollment, and LUKS header backup failures are ignored, allowing encryption setup to report success while incomplete.
     dd bs=512 count=4 if=/dev/random of=/mnt/root/crypt.keyfile iflag=fullblock
     chmod 000 /mnt/root/crypt.keyfile
     cryptsetup luksAddKey "${orig_root}" /mnt/root/crypt.keyfile

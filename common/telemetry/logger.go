@@ -32,6 +32,7 @@ func InitLogger(conf config.Log) {
 	}
 
 	// Add the OTEL Trace Hook
+	// BUG: [MEDIUM] The logger returned by Hook is discarded, so the OpenTelemetry hook is never installed.
 	log.Hook(NewZeroOtelHook())
 }
 
@@ -69,6 +70,7 @@ func (h *ZeroOtelHook) Run(e *zerolog.Event, level zerolog.Level, msg string) {
 	span.AddEvent("log", trace.WithAttributes(attrs...))
 
 	// Set status if level is error
+	// BUG: [MEDIUM] The reversed severity comparison marks ordinary logs as span errors while excluding fatal and panic levels.
 	if level <= zerolog.ErrorLevel {
 		span.SetStatus(codes.Error, msg)
 	}

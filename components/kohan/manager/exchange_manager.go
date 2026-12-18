@@ -43,6 +43,7 @@ func (e *ExchangeManagerImpl) Exchange(ctx context.Context, exchangeables []tax.
 		// Skip exchange rate lookup for zero-value positions (fully liquidated).
 		// For positions with Quantity=0 or USD Value=0, the final INR value will be 0
 		// regardless of the exchange rate, so there's no need to fetch it.
+		// BUG: [MEDIUM] GetUSDAmount rounds to 2 decimals, so a fractional position whose rounded USD amount is 0.00 skips conversion and reports INR 0 despite a nonzero converted value.
 		if exchangeable.GetUSDAmount() == 0 {
 			continue
 		}

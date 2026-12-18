@@ -77,6 +77,7 @@ func (s *SBIManagerImpl) findExactRate(ctx context.Context, requestedDate time.T
 		return 0, common.NewServerError(repoErr)
 	}
 	if len(rateRecords) > 0 {
+		// BUG: [HIGH] An exact-date record with a zero TT Buy rate is accepted as valid, bypassing the previous-valid-rate fallback and zeroing the INR conversion.
 		return rateRecords[0].TTBuy, nil
 	}
 	return 0, tax.NewRateNotFoundError(requestedDate)
@@ -115,6 +116,7 @@ func (s *SBIManagerImpl) findClosestRate(rates []tax.SbiRate, requestedDate time
 //
 // Example: date=2024-02-20 → returns last rate from Jan 2024
 func (s *SBIManagerImpl) GetLastMonthEndRate(ctx context.Context, date time.Time) (tax.MonthEndRate, common.HttpError) {
+	// BUG: [MEDIUM] Concurrent first calls can race to build and publish monthEndCache without synchronization.
 	if s.monthEndCache == nil {
 		if err := s.buildMonthEndCache(ctx); err != nil {
 			return tax.MonthEndRate{}, err

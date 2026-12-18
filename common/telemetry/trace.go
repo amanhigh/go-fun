@@ -65,6 +65,7 @@ func InitOtlpTracerProvider(ctx context.Context, name string, config config.Trac
 	client, err := grpc.NewClient(config.Endpoint, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err == nil {
 		if exporter, err = otlptracegrpc.New(ctx, otlptracegrpc.WithInsecure(), otlptracegrpc.WithGRPCConn(client)); err == nil {
+			// BUG: [LOW] The shadowed resource creation error allows tracing initialization to return success without installing a tracer provider.
 			if resources, err := buildResource(name); err == nil {
 				traceprovider := sdktrace.NewTracerProvider(
 					//https://opentelemetry.io/docs/instrumentation/go/sampling/

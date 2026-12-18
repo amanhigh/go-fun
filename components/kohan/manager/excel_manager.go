@@ -730,6 +730,7 @@ func (e *ExcelManagerImpl) writeTTRatesSheet(ctx context.Context, f *excelize.Fi
 		if rate.ActualDate.IsZero() {
 			labelDate = time.Date(year, time.April, 1, 0, 0, 0, 0, time.UTC).AddDate(0, idx, 0)
 		} else {
+			// BUG: [MEDIUM] Adding one month to a month-end date such as Jan 31 skips February, mislabeling the applicable TT rate month.
 			labelDate = rate.ActualDate.AddDate(0, 1, 0)
 		}
 		monthLabel := strings.ToUpper(labelDate.Format("Jan"))

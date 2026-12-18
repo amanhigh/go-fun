@@ -246,6 +246,7 @@ func (m *DriveWealthManagerImpl) buildTaxMap(rows [][]string) map[string]map[str
 	// This allows for efficient lookup of taxes for a given dividend.
 	taxMap := make(map[string]map[string]float64) // symbol -> date -> taxAmount
 
+	// BUG: [MEDIUM] Empty Income rows reach unchecked rows[1:] slicing before the missing-dividends error can be returned.
 	for _, row := range rows[1:] { // Skip header
 		if len(row) >= 5 && row[2] == "Tax" {
 			symbol := row[3]
@@ -297,6 +298,7 @@ func (m *DriveWealthManagerImpl) parseCommissions(rows [][]string) map[string]fl
 
 					date, _, _ := strings.Cut(row[0], " ")
 					lookupKey := fmt.Sprintf("%s|%s|%s", date, symbol, tradeType)
+					// BUG: [HIGH] Same-day commissions for identical symbols and trade types overwrite each other, causing incorrect fallback commissions.
 					commissionMap[lookupKey] = commission
 				}
 			}

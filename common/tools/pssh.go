@@ -66,6 +66,7 @@ func clearOutputPaths() {
 
 func ExtractSubCluster(clusterName, subClusterName string, start, end int) {
 	ips := util.ReadAllLines(getClusterFile(clusterName))
+	// BUG: [MEDIUM] Unchecked cluster range bounds panic when the requested range is invalid or exceeds the available hosts.
 	WriteClusterFile(subClusterName, strings.Join(ips[start:end], "\n"))
 }
 
@@ -94,6 +95,7 @@ func GetClusterHost(clusterName string, index int) string {
 	if index > len(ips) {
 		return "INVALID"
 	}
+	// BUG: [MEDIUM] Zero and negative host indices bypass the upper-bound check and panic on negative slice access.
 	return ips[index-1]
 }
 
@@ -142,6 +144,7 @@ func analyzeMd5Results(cmd, cluster string, _ map[string]*util.Md5Info, sortList
 		logMultipleMd5(cmd, cluster, sortList)
 		compareMd5Results(cluster, sortList)
 	} else {
+		// BUG: [MEDIUM] Empty command output leaves no hash groups, causing an index-out-of-range panic when reporting cluster homogeneity.
 		log.Info().Str("Cluster", cluster).Str("Hash", sortList[0].Hash).Str("Count", fmt.Sprint(sortList[0].Count)).Msg("Cluster Homogenous")
 	}
 }

@@ -46,6 +46,7 @@ func (f *FinancialYearManagerImpl[T]) FilterUS(_ context.Context, records []T, y
 	fyEnd := time.Date(year, 12, 31, 23, 59, 59, 0, time.UTC)
 
 	// Sort Records based on date
+	// BUG: [MEDIUM] Sorting records in place mutates the caller's shared slice (the repository cache), reordering data for later readers and racing concurrent use.
 	sort.SliceStable(records, func(i, j int) bool {
 		// Ignore errors for sorting, handle them during filtering
 		dateI, _ := records[i].GetDate()

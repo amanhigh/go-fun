@@ -41,6 +41,7 @@ type StudentHandlerImpl struct {
 // @Accept json
 // @Produce json
 // @Param request body fun.StudentRequest true "Student Request"
+// BUG: [LOW] The documented response is a plain ID string, but CreateStudent returns the complete Student object.
 // @Success 201 {string} string "Id of created student"
 // @Failure 400 {string} string "Bad Request"
 // @Failure 500 {string} string "Internal Server Error"
@@ -89,6 +90,7 @@ func (ph *StudentHandlerImpl) CreateStudent(c *gin.Context) {
 func (ph *StudentHandlerImpl) GetStudent(c *gin.Context) {
 	var path fun.StudentPath
 
+	// BUG: [LOW] GetStudent and ListStudentAudit capture path.Id before URI binding, recording empty student IDs in their handler spans.
 	ctx, span := ph.Tracer.Start(c.Request.Context(), "GetStudent.Handler", trace.WithAttributes(attribute.String("id", path.Id)))
 	defer span.End()
 
@@ -113,6 +115,7 @@ func (ph *StudentHandlerImpl) GetStudent(c *gin.Context) {
 // @Produce json
 // @Param name query string false "Filter students by name"
 // @Param gender query string false "Filter students by gender"
+// BUG: [LOW] The documented age filter is unsupported and sort order is documented as order instead of the bound sort-order parameter, misleading API consumers.
 // @Param age query int false "Filter students by age"
 // @Param order query string false "Sort order" Enums(asc, desc)
 // @Param sort_by query string false "Sort by" Enums(name, gender, age)
@@ -214,6 +217,7 @@ func (ph *StudentHandlerImpl) UpdateStudent(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param id path string true "Student ID"
+// BUG: [LOW] DeleteStudents documents HTTP 200 with a body but returns HTTP 204 No Content.
 // @Success 200 {string} string "DELETED"
 // @Failure 404 {string} string "Not Found"
 // @Failure 500 {string} string "Internal Server Error"

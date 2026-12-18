@@ -38,6 +38,7 @@ func DisplayMenu(msg string, options []string) (int, string) {
 	}
 	input := PromptInput("Please Select an Option.")
 	if selection, err := strconv.Atoi(input); err == nil {
+		// BUG: [LOW] Numeric menu selections outside the available option range panic instead of returning the invalid-selection result.
 		return selection, options[selection-1]
 	}
 	return -1, "INVALID"

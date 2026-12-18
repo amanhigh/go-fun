@@ -52,6 +52,7 @@ func CreateDb(cfg config.Db) (db *gorm.DB, err error) {
 
 			// Build Source and DB Url
 			sourceURL := fmt.Sprintf("file://%v", cfg.MigrationSource)
+			// BUG: [MEDIUM] Hardcoding the MySQL migration URL selects the wrong migration driver for configured PostgreSQL and SQLite databases.
 			dbUrl := fmt.Sprintf("mysql://%v", cfg.Url)
 
 			// Run Go Migrate
@@ -71,12 +72,14 @@ func CreateDb(cfg config.Db) (db *gorm.DB, err error) {
 func MustCreateDb(cfg config.Db) *gorm.DB {
 	db, err := CreateDb(cfg)
 	if err != nil {
+		// BUG: [HIGH] Database initialization errors are swallowed, allowing callers to dereference a nil database or continue after failed migrations.
 		log.Error().Any("DbConfig", cfg).Err(err).Msg("Failed To Setup DB")
 	}
 	return db
 }
 
 func ConnectDb(cfg config.Db) (db *gorm.DB, err error) {
+	// BUG: [HIGH] Database connection, migration and failure logs expose credentials through unredacted connection URLs and configuration.
 	log.Info().Str("DBType", cfg.DbType).Str("Url", cfg.Url).Msg("Connecting to DB")
 
 	var dialector gorm.Dialector

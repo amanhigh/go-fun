@@ -153,6 +153,7 @@ func (c *StudentService) listStudentUrl(studentQuery fun.StudentQuery) (url stri
 	url = c.VersionUrl + "/student?"
 
 	// Add Pagination Params
+	// BUG: [MEDIUM] Always sending limit=0 for an unset page size bypasses the server default and causes validation failure.
 	url += c.getPaginationParams(studentQuery.Offset, studentQuery.Limit)
 
 	// Add Sort Params

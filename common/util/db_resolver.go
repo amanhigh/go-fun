@@ -86,6 +86,7 @@ This ignores any nil or non relevant errors.
 */
 func (fb *FallBackPolicy) ReportError(err error) {
 	if _, ok := errors.AsType[net.Error](err); ok {
+		// BUG: [MEDIUM] Reporting network errors blocks once the five-entry channel fills without an intervening pool resolution.
 		fb.errChan <- err
 	}
 }
@@ -100,6 +101,7 @@ func (fb *FallBackPolicy) GetPool() (poolIndex int) {
 	select {
 	case err, ok := <-fb.errChan:
 		// Process if errorChannel Open we are on Primary Pool
+		// BUG: [MEDIUM] Concurrent pool resolutions read and modify currentPool without synchronization, causing a data race during failover and recovery.
 		if ok && fb.currentPool == POOL_PRIMARY {
 			log.Error().Err(err).Msg("Falling Back to Master for Reads")
 			fb.currentPool = POOL_FALLBACK

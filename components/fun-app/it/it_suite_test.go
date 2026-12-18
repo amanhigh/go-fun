@@ -56,6 +56,7 @@ var _ = BeforeSuite(func() {
 		spawned = false
 	} else {
 		logger.Info().Msg("FunApp: Starting (Not Running)")
+		// BUG: [MEDIUM] Fallback startup always uses the default port while health checks retain the configured URL, so non-default endpoints can never reach the spawned server.
 		os.Setenv("PORT", DEFAULT_PORT)
 		go common.RunFunApp()
 
