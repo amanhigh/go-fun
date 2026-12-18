@@ -217,6 +217,10 @@ func (m *DriveWealthManagerImpl) parseInterest(rows [][]string) []tax.Interest {
 }
 
 func (m *DriveWealthManagerImpl) parseDividends(rows [][]string) []tax.Dividend {
+	if len(rows) == 0 {
+		return nil
+	}
+
 	taxMap := m.buildTaxMap(rows)
 
 	var dividendEntries []tax.Dividend
@@ -246,7 +250,10 @@ func (m *DriveWealthManagerImpl) buildTaxMap(rows [][]string) map[string]map[str
 	// This allows for efficient lookup of taxes for a given dividend.
 	taxMap := make(map[string]map[string]float64) // symbol -> date -> taxAmount
 
-	// BUG: [MEDIUM] Empty Income rows reach unchecked rows[1:] slicing before the missing-dividends error can be returned.
+	if len(rows) == 0 {
+		return taxMap
+	}
+
 	for _, row := range rows[1:] { // Skip header
 		if len(row) >= 5 && row[2] == "Tax" {
 			symbol := row[3]

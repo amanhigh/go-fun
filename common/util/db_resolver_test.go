@@ -76,6 +76,26 @@ var _ = Describe("DbResolver", func() {
 			})
 		})
 
+		Context("Saturated error channel", func() {
+			var done chan struct{}
+
+			BeforeEach(func() {
+				done = make(chan struct{})
+				go func() {
+					defer close(done)
+					for range 10 {
+						policy.ReportError(connErr)
+					}
+				}()
+				mock.ExpectQuery(queryRegex).WillReturnError(connErr)
+			})
+
+			It("should not block when flooding errors and should fall back", func() {
+				Eventually(done).Should(BeClosed())
+				Consistently(policy.GetPool).Should(Equal(util.POOL_FALLBACK))
+			})
+		})
+
 		Context("Should Remain Primary", func() {
 			AfterEach(func() {
 				Consistently(policy.GetPool).Should(Equal(util.POOL_PRIMARY))

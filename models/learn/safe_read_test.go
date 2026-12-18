@@ -29,22 +29,23 @@ var _ = Describe("SafeRead", func() {
 	})
 
 	Context("On Write", func() {
-		var (
-			writeValue = 5
-		)
-		BeforeEach(func() {
-			// BUG: [MEDIUM] The delayed writer can send after nested test setup closes the channel, causing an unrecovered goroutine panic.
-			go func() {
-				// Wait Sometime and send Channel Write
-				time.Sleep(4 * timeUnit)
-				safe.Write(writeValue)
-			}()
-		})
+		Context("delayed write", func() {
+			var (
+				writeValue = 5
+			)
+			BeforeEach(func() {
+				go func() {
+					// Wait Sometime and send Channel Write
+					time.Sleep(4 * timeUnit)
+					safe.Write(writeValue)
+				}()
+			})
 
-		It("should update safely", func() {
-			Expect(safe.Read()).To(Equal(start))
-			Eventually(safe.Read).Should(Equal(writeValue))
-			Eventually(safe.Intc).ShouldNot(BeClosed())
+			It("should update safely", func() {
+				Expect(safe.Read()).To(Equal(start))
+				Eventually(safe.Read).Should(Equal(writeValue))
+				Eventually(safe.Intc).ShouldNot(BeClosed())
+			})
 		})
 
 		Context("post close", func() {

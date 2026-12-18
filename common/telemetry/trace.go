@@ -65,17 +65,20 @@ func InitOtlpTracerProvider(ctx context.Context, name string, config config.Trac
 	client, err := grpc.NewClient(config.Endpoint, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err == nil {
 		if exporter, err = otlptracegrpc.New(ctx, otlptracegrpc.WithInsecure(), otlptracegrpc.WithGRPCConn(client)); err == nil {
-			// BUG: [LOW] The shadowed resource creation error allows tracing initialization to return success without installing a tracer provider.
-			if resources, err := buildResource(name); err == nil {
-				traceprovider := sdktrace.NewTracerProvider(
-					//https://opentelemetry.io/docs/instrumentation/go/sampling/
-					sdktrace.WithSampler(sdktrace.AlwaysSample()),
-					sdktrace.WithResource(resources),
-					getPublisher(config, exporter),
-				)
-				otel.SetTracerProvider(traceprovider)
-				otel.SetTextMapPropagator(propagation.NewCompositeTextMapPropagator(propagation.TraceContext{}, propagation.Baggage{}))
+			var resources *resource.Resource
+			var resErr error
+			if resources, resErr = buildResource(name); resErr != nil {
+				err = resErr
+				return err
 			}
+			traceprovider := sdktrace.NewTracerProvider(
+				//https://opentelemetry.io/docs/instrumentation/go/sampling/
+				sdktrace.WithSampler(sdktrace.AlwaysSample()),
+				sdktrace.WithResource(resources),
+				getPublisher(config, exporter),
+			)
+			otel.SetTracerProvider(traceprovider)
+			otel.SetTextMapPropagator(propagation.NewCompositeTextMapPropagator(propagation.TraceContext{}, propagation.Baggage{}))
 		}
 	}
 	return

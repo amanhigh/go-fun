@@ -86,8 +86,11 @@ This ignores any nil or non relevant errors.
 */
 func (fb *FallBackPolicy) ReportError(err error) {
 	if _, ok := errors.AsType[net.Error](err); ok {
-		// BUG: [MEDIUM] Reporting network errors blocks once the five-entry channel fills without an intervening pool resolution.
-		fb.errChan <- err
+		select {
+		case fb.errChan <- err:
+		default:
+			log.Warn().Err(err).Msg("Error channel saturated, dropping reported error")
+		}
 	}
 }
 

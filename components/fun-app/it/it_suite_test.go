@@ -2,6 +2,8 @@ package it_test
 
 import (
 	"context"
+	"fmt"
+	"net/url"
 	"os"
 	"time"
 
@@ -56,8 +58,17 @@ var _ = BeforeSuite(func() {
 		spawned = false
 	} else {
 		logger.Info().Msg("FunApp: Starting (Not Running)")
-		// BUG: [MEDIUM] Fallback startup always uses the default port while health checks retain the configured URL, so non-default endpoints can never reach the spawned server.
-		os.Setenv("PORT", DEFAULT_PORT)
+		parsedUrl, err := url.Parse(serviceUrl)
+		Expect(err).ToNot(HaveOccurred())
+		host := parsedUrl.Hostname()
+		if host != "" && host != "localhost" && host != "127.0.0.1" {
+			Fail(fmt.Sprintf("Fallback local startup cannot serve non-local endpoint %q (host %q); start FunApp externally or use a localhost URL", serviceUrl, host))
+		}
+		port := parsedUrl.Port()
+		if port == "" {
+			port = DEFAULT_PORT
+		}
+		os.Setenv("PORT", port)
 		go common.RunFunApp()
 
 		// Health Check every 1 second until Healthy or 5 Second Timeout

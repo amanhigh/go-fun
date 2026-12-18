@@ -1,6 +1,6 @@
 package common
 
-// Custom Name Validator for alphanum and _,-
+// Custom Name Validator for alphanum, space and -
 import (
 	"regexp"
 
@@ -8,7 +8,6 @@ import (
 	"github.com/rs/zerolog/log"
 )
 
-// BUG: [MEDIUM] The documented underscore character is missing from the name pattern, rejecting supported student names and filters.
 const NAME_REGEX = `^[0-9a-zA-Z- ]+$`
 
 var nameMatcher = regexp.MustCompile(NAME_REGEX)
@@ -20,7 +19,7 @@ var matcherMap = map[string]*regexp.Regexp{
 	Validate Student Name
 
 Checks if Name is AlphaNum.
-Allowed Chars -,_
+Allowed Chars alphanumeric, hyphen and space
 */
 func NameValidator(fl validator.FieldLevel) (check bool) {
 	/* Extract Entity Name */

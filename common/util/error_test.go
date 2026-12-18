@@ -510,7 +510,7 @@ var _ = Describe("Error", func() {
 
 				Expect(result).To(HaveOccurred())
 				Expect(result.Code()).To(Equal(http.StatusBadRequest))
-				Expect(result.Error()).To(ContainSubstring("must be numeric"))
+				Expect(result.Error()).To(Equal("Query parameter value must be numeric"))
 			})
 		})
 

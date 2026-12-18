@@ -76,8 +76,7 @@ func (s *SBIManagerImpl) findExactRate(ctx context.Context, requestedDate time.T
 	if repoErr != nil {
 		return 0, common.NewServerError(repoErr)
 	}
-	if len(rateRecords) > 0 {
-		// BUG: [HIGH] An exact-date record with a zero TT Buy rate is accepted as valid, bypassing the previous-valid-rate fallback and zeroing the INR conversion.
+	if len(rateRecords) > 0 && rateRecords[0].TTBuy > 0 {
 		return rateRecords[0].TTBuy, nil
 	}
 	return 0, tax.NewRateNotFoundError(requestedDate)

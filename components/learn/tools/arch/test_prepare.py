@@ -626,7 +626,7 @@ class OperationTest(unittest.TestCase):
         for name, case in self.UNLOCK_CASES.items():
             with self.subTest(name):
                 result = self.run_with_failures(
-                    *case["args"], stdin=case["stdin"], failures={"cryptsetup": "open *"}
+                    *case["args"], stdin=case["stdin"], failures={"cryptsetup": "open*"}
                 )
                 self.assertNotEqual(0, result.returncode)
                 self.assertEqual(case["cryptsetup"], self.matching("cryptsetup"), result.stdout)
@@ -734,6 +734,138 @@ class OperationTest(unittest.TestCase):
         self.assertNotIn("Keyfile", result.stdout)
         self.assertNotIn("Generate Crypt File", result.stdout)
         self.assertNotIn("Generate Fstab", result.stdout)
+
+    def test_failed_parted_stops_before_format_and_mount(self):
+        result = self.run_with_failures(
+            "y",
+            "--disk",
+            "/dev/sdz",
+            stdin="y\n",
+            failures={"parted": "*mklabel*"},
+        )
+        self.assertNotEqual(0, result.returncode)
+        self.assertEqual(
+            ["parted /dev/sdz print", "parted /dev/sdz mklabel gpt"],
+            self.matching("parted"),
+            result.stdout,
+        )
+        self.assertEqual([], self.matching("mkfs.fat"))
+        self.assertEqual([], self.matching("mkfs.btrfs"))
+        self.assertEqual([], self.matching("cryptsetup"))
+        self.assertEqual([], self.matching("mount"))
+        self.assertEqual([], self.matching("btrfs"))
+
+    def test_failed_efi_format_stops_before_luks_and_root_format(self):
+        result = self.run_with_failures(
+            "y",
+            "--disk",
+            "/dev/sdz",
+            stdin="n\ny\n",
+            failures={"mkfs.fat": "*"},
+        )
+        self.assertNotEqual(0, result.returncode)
+        self.assertEqual(["mkfs.fat -F32 /dev/sdz1 -n BOOT"], self.matching("mkfs.fat"))
+        self.assertEqual([], self.matching("cryptsetup"))
+        self.assertEqual([], self.matching("mkfs.btrfs"))
+        self.assertEqual([], self.matching("mount"))
+        self.assertEqual([], self.matching("btrfs"))
+
+    def test_failed_luks_format_stops_before_open(self):
+        result = self.run_with_failures(
+            "y",
+            "--disk",
+            "/dev/sdz",
+            stdin="n\ny\n",
+            failures={"cryptsetup": "luksFormat*"},
+        )
+        self.assertNotEqual(0, result.returncode)
+        self.assertEqual(
+            ["cryptsetup luksFormat --type luks1 /dev/sdz2"],
+            self.matching("cryptsetup"),
+            result.stdout,
+        )
+        self.assertEqual([], self.matching("mkfs.btrfs"))
+        self.assertEqual([], self.matching("mount"))
+        self.assertEqual([], self.matching("btrfs"))
+
+    def test_failed_root_format_stops_before_mount_and_subvolumes(self):
+        result = self.run_with_failures(
+            "y",
+            "--disk",
+            "/dev/sdz",
+            stdin="n\ny\n",
+            failures={"mkfs.btrfs": "*"},
+        )
+        self.assertNotEqual(0, result.returncode)
+        self.assertEqual(
+            [f"mkfs.btrfs {self.mapper} -L ROOT"],
+            self.matching("mkfs.btrfs"),
+            result.stdout,
+        )
+        self.assertEqual([], self.matching("mount"))
+        self.assertEqual([], self.matching("btrfs"))
+        self.assertEqual([], self.matching("findmnt"))
+
+    def test_failed_first_subvolume_stops_before_later_subvolumes_and_mounts(self):
+        result = self.run_with_failures(
+            "y",
+            "--disk",
+            "/dev/sdz",
+            stdin="n\ny\n",
+            failures={"btrfs": "sub*cr*"},
+        )
+        self.assertNotEqual(0, result.returncode)
+        self.assertEqual(
+            [f"btrfs sub cr {self.mnt}/@"], self.matching("btrfs"), result.stdout
+        )
+        self.assertEqual([f"mount {self.mapper} {self.mnt}"], self.matching("mount"))
+        self.assertEqual([], self.matching("umount"))
+        self.assertEqual([], self.matching("findmnt"))
+        self.assertEqual([], self.matching("genfstab"))
+
+    def test_failed_keyfile_step_stops_before_next_step(self):
+        keyfile = f"{self.mnt}/root/crypt.keyfile"
+        cases = {
+            "dd": {
+                "failures": {"dd": "*"},
+                "chmod": [],
+                "cryptsetup": ["cryptsetup open /dev/sdz2 cryptroot"],
+            },
+            "luksAddKey": {
+                "failures": {"cryptsetup": "luksAddKey*"},
+                "chmod": [f"chmod 000 {keyfile}"],
+                "cryptsetup": [
+                    "cryptsetup open /dev/sdz2 cryptroot",
+                    f"cryptsetup luksAddKey /dev/sdz2 {keyfile}",
+                ],
+            },
+        }
+        for name, case in cases.items():
+            with self.subTest(name):
+                result = self.run_with_failures(
+                    "y",
+                    "--disk",
+                    "/dev/sdz",
+                    stdin="n\nn\ny\n",
+                    failures=case["failures"],
+                )
+                self.assertNotEqual(0, result.returncode)
+                self.assertEqual(
+                    [f"dd bs=512 count=4 if=/dev/random of={keyfile} iflag=fullblock"],
+                    self.matching("dd"),
+                    result.stdout,
+                )
+                self.assertEqual(case["chmod"], self.matching("chmod"))
+                self.assertEqual(case["cryptsetup"], self.matching("cryptsetup"))
+                self.assertEqual(
+                    [],
+                    [
+                        line
+                        for line in self.matching("cryptsetup")
+                        if "luksHeaderBackup" in line
+                    ],
+                )
+                self.assertEqual([], self.matching("genfstab"))
 
 
 class SyntaxTest(unittest.TestCase):

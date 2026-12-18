@@ -6,6 +6,7 @@ import (
 	"embed"
 	"errors"
 	"fmt"
+	"os"
 	"strings"
 
 	"github.com/amanhigh/go-fun/models"
@@ -50,15 +51,16 @@ func CreateDb(cfg config.Db) (db *gorm.DB, err error) {
 		if cfg.MigrationSource != "" {
 			var m *migrate.Migrate
 
-			// Build Source and DB Url
-			sourceURL := fmt.Sprintf("file://%v", cfg.MigrationSource)
-			// BUG: [MEDIUM] Hardcoding the MySQL migration URL selects the wrong migration driver for configured PostgreSQL and SQLite databases.
-			dbUrl := fmt.Sprintf("mysql://%v", cfg.Url)
-
-			// Run Go Migrate
-			if m, err = migrate.New(sourceURL, dbUrl); err == nil {
+			sqlDB, sqlErr := db.DB()
+			if sqlErr != nil {
+				err = sqlErr
+			} else if driver, dbName, derr := createMigrationDriver(sqlDB, db.Dialector.Name()); derr != nil {
+				err = derr
+			} else if source, serr := iofs.New(os.DirFS(cfg.MigrationSource), "."); serr != nil {
+				err = serr
+			} else if m, err = migrate.NewWithInstance("iofs", source, dbName, driver); err == nil {
 				if err = m.Up(); err == nil {
-					log.Info().Str("Source", sourceURL).Str("DB", dbUrl).Msg("Migration Complete")
+					log.Info().Str("Source", cfg.MigrationSource).Str("DB", dbName).Msg("Migration Complete")
 				} else if errors.Is(err, migrate.ErrNoChange) {
 					// Ignore No Change
 					err = nil

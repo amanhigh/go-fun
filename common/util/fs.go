@@ -62,9 +62,9 @@ func FindReplaceFile(filePath, find, replace string) (err error) {
 	if fileBytes, err = os.ReadFile(filePath); err == nil {
 		if compile, err = regexp.Compile(find); err == nil {
 			replacedBytes := compile.ReplaceAll(fileBytes, []byte(replace))
-			// BUG: [MEDIUM] The shadowed write error is logged but not returned, reporting successful replacement when the file was not updated.
-			if err := os.WriteFile(filePath, replacedBytes, DEFAULT_PERM); err != nil { //nolint:gosec // Path traversal acceptable in utility context
-				log.Error().Str("File", filePath).Err(err).Msg("Error writing replaced content")
+			if writeErr := os.WriteFile(filePath, replacedBytes, DEFAULT_PERM); writeErr != nil { //nolint:gosec // Path traversal acceptable in utility context
+				log.Error().Str("File", filePath).Err(writeErr).Msg("Error writing replaced content")
+				err = writeErr
 			}
 		}
 	}
@@ -93,12 +93,11 @@ func ReplaceContent(path, findRegex, replace string) {
 	if bytes, err := os.ReadFile(path); err == nil {
 		if reg, regexErr := regexp.Compile(findRegex); regexErr == nil {
 			newContent := reg.ReplaceAll(bytes, []byte(replace))
-			// BUG: [LOW] Write and regex failures log Err(err) from the successful file read instead of writeErr or regexErr, discarding the actual error.
 			if writeErr := os.WriteFile(path, newContent, DEFAULT_PERM); writeErr != nil { //nolint:gosec // Path traversal acceptable in utility context
-				log.Error().Str("File", path).Err(err).Msg("Error Writing File")
+				log.Error().Str("File", path).Err(writeErr).Msg("Error Writing File")
 			}
 		} else {
-			log.Error().Str("Regex", findRegex).Err(err).Msg("Invalid Regex")
+			log.Error().Str("Regex", findRegex).Err(regexErr).Msg("Invalid Regex")
 		}
 	} else {
 		log.Error().Str("File", path).Err(err).Msg("Error Reading File")

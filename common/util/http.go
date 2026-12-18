@@ -23,9 +23,9 @@ func UnwrapRequest(c *gin.Context, requestParam, pathParam, queryParam any, call
 	if err != nil {
 		c.JSON(http.StatusBadRequest, err.Error())
 		log.Error().Err(err).Msg("Request Decoding Failied")
+		return
 	}
 
-	// BUG: [HIGH] Binding failures write a 400 response but still execute the callback with invalid or partially populated request data.
 	callback(c)
 }
 

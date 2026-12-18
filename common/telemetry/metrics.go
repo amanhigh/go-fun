@@ -24,8 +24,7 @@ func init() {
 Access Metrics with Path Params resolved
 */
 func AccessMetrics(c *gin.Context) (matchedPath string) {
-	// BUG: [LOW] Including raw query strings in request metric labels creates distinct time series for each filter and pagination combination.
-	matchedPath = c.Request.URL.String()
+	matchedPath = c.Request.URL.Path
 	for _, p := range c.Params {
 		matchedPath = strings.Replace(matchedPath, p.Value, ":"+p.Key, 1)
 	}
