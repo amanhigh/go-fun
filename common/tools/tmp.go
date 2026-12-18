@@ -11,7 +11,7 @@ import (
 const TEMP_CURL_FILE = "/tmp/curl.json"
 
 func WriteTempCurl(data string) {
-	if err := os.WriteFile(TEMP_CURL_FILE, []byte(data), util.DEFAULT_PERM); err != nil {
+	if err := os.WriteFile(TEMP_CURL_FILE, []byte(data), util.DEFAULT_PERM); err != nil { //nolint:gosec // DEFAULT_PERM (0644) intentional for temp curl file
 		log.Error().Err(err).Str("Path", TEMP_CURL_FILE).Msg("Failed to write temp curl file")
 	}
 }

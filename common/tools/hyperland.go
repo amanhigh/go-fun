@@ -1,6 +1,7 @@
 package tools
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"os/exec"
@@ -61,7 +62,7 @@ func GetActiveMonitor() (name string, err error) {
 
 func HyperDispatch(cmd string) (err error) {
 	var output []byte
-	output, err = exec.Command("hyprctl", "dispatch", cmd).CombinedOutput()
+	output, err = exec.CommandContext(context.Background(), "hyprctl", "dispatch", cmd).CombinedOutput()
 	if err != nil {
 		if trimmed := strings.TrimSpace(string(output)); trimmed != "" {
 			err = fmt.Errorf("hyprctl dispatch %q: %w: %s", cmd, err, trimmed)

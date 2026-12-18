@@ -53,7 +53,7 @@ var _ = Describe("Debug", func() {
 
 		It("should handle enabling debug mode when file already exists", func() {
 			// Create file manually first
-			err := os.WriteFile(config.DEBUG_FILE, []byte{}, 0600)
+			err := os.WriteFile(config.DEBUG_FILE, []byte{}, 0600) //nolint:gosec // Test intentionally uses configured DEBUG_FILE path
 			Expect(err).NotTo(HaveOccurred())
 
 			// Enable debug mode again
@@ -79,7 +79,7 @@ var _ = Describe("Debug", func() {
 	Context("IsDebugMode", func() {
 		It("should return true when debug file exists", func() {
 			// Create debug file
-			err := os.WriteFile(config.DEBUG_FILE, []byte{}, 0600)
+			err := os.WriteFile(config.DEBUG_FILE, []byte{}, 0600) //nolint:gosec // Test intentionally uses configured DEBUG_FILE path
 			Expect(err).NotTo(HaveOccurred())
 
 			result := util.IsDebugMode()
@@ -111,7 +111,7 @@ var _ = Describe("Debug", func() {
 
 		It("should return true when both file exists and env var is true", func() {
 			// Create debug file
-			err := os.WriteFile(config.DEBUG_FILE, []byte{}, 0600)
+			err := os.WriteFile(config.DEBUG_FILE, []byte{}, 0600) //nolint:gosec // Test intentionally uses configured DEBUG_FILE path
 			Expect(err).NotTo(HaveOccurred())
 
 			// Set the config variable

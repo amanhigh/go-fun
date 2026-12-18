@@ -47,26 +47,44 @@ func CreateDb(cfg config.Db) (db *gorm.DB, err error) {
 
 	/* Migrate DB */
 	if err == nil && cfg.AutoMigrate {
-		/* GoMigrate if Source is Provided */
-		if cfg.MigrationSource != "" {
-			var m *migrate.Migrate
+		err = runCreateDbMigrations(db, cfg)
+	}
+	return
+}
 
-			sqlDB, sqlErr := db.DB()
-			if sqlErr != nil {
-				err = sqlErr
-			} else if driver, dbName, derr := createMigrationDriver(sqlDB, db.Dialector.Name()); derr != nil {
-				err = derr
-			} else if source, serr := iofs.New(os.DirFS(cfg.MigrationSource), "."); serr != nil {
-				err = serr
-			} else if m, err = migrate.NewWithInstance("iofs", source, dbName, driver); err == nil {
-				if err = m.Up(); err == nil {
-					log.Info().Str("Source", cfg.MigrationSource).Str("DB", dbName).Msg("Migration Complete")
-				} else if errors.Is(err, migrate.ErrNoChange) {
-					// Ignore No Change
-					err = nil
-				}
-			}
-		}
+// runCreateDbMigrations runs GoMigrate migrations when a source is provided.
+// migrate.ErrNoChange is ignored, matching CreateDb's previous inline behavior.
+func runCreateDbMigrations(db *gorm.DB, cfg config.Db) (err error) {
+	/* GoMigrate if Source is Provided */
+	if cfg.MigrationSource == "" {
+		return nil
+	}
+
+	sqlDB, err := db.DB()
+	if err != nil {
+		return
+	}
+
+	driver, dbName, err := createMigrationDriver(sqlDB, db.Name())
+	if err != nil {
+		return
+	}
+
+	source, err := iofs.New(os.DirFS(cfg.MigrationSource), ".")
+	if err != nil {
+		return
+	}
+
+	m, err := migrate.NewWithInstance("iofs", source, dbName, driver)
+	if err != nil {
+		return
+	}
+
+	if err = m.Up(); err == nil {
+		log.Info().Str("Source", cfg.MigrationSource).Str("DB", dbName).Msg("Migration Complete")
+	} else if errors.Is(err, migrate.ErrNoChange) {
+		// Ignore No Change
+		err = nil
 	}
 	return
 }

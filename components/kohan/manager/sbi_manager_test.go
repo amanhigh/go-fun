@@ -63,7 +63,7 @@ var _ = Describe("SBIManager", func() {
 
 		It("should skip download if file already exists", func() {
 			// Create test file first
-			err := os.WriteFile(filepath.Join(testDir, tax.SBI_RATES_FILENAME), []byte(testCSV), util.DEFAULT_PERM)
+			err := os.WriteFile(filepath.Join(testDir, tax.SBI_RATES_FILENAME), []byte(testCSV), util.DEFAULT_PERM) //nolint:gosec // fixture
 			Expect(err).ToNot(HaveOccurred())
 
 			// Expect no client calls since file exists

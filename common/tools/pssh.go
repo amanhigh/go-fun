@@ -78,7 +78,7 @@ func ExtractSubCluster(clusterName, subClusterName string, start, end int) bool 
 
 func WriteClusterFile(clusterName, content string) {
 	filePath := getClusterFile(clusterName)
-	if err := os.WriteFile(filePath, []byte(content), util.DEFAULT_PERM); err != nil {
+	if err := os.WriteFile(filePath, []byte(content), util.DEFAULT_PERM); err != nil { //nolint:gosec // DEFAULT_PERM (0644) intentional for cluster file writes
 		log.Error().Err(err).Str("Cluster", clusterName).Str("Path", filePath).Msg("Failed to write cluster file")
 	}
 }

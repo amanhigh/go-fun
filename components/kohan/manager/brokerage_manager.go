@@ -135,7 +135,7 @@ func (m *BrokerageManagerImpl) createDividendFile(dividends []tax.Dividend) erro
 func (m *BrokerageManagerImpl) createGainsFile(ctx context.Context, trades []tax.Trade) error {
 	gains, httpErr := m.GainsManager.ComputeGainsFromTrades(ctx, trades)
 	if httpErr != nil {
-		return httpErr
+		return httpErr //nolint:wrapcheck // own-repo HttpError returned unwrapped to preserve identity
 	}
 
 	file, err := os.Create(m.Config.GainsFilePath)

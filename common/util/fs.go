@@ -122,7 +122,7 @@ func ReadAllLines(filePath string) (lines []string) {
 
 func WriteLines(filePath string, lines []string) error {
 	content := strings.Join(lines, "\n")
-	err := os.WriteFile(filePath, []byte(content), DEFAULT_PERM)
+	err := os.WriteFile(filePath, []byte(content), DEFAULT_PERM) //nolint:gosec // DEFAULT_PERM (0644) intentional for utility file writes
 	if err != nil {
 		return fmt.Errorf("failed to write lines to file %s: %w", filePath, err)
 	}

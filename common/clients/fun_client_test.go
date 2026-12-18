@@ -39,7 +39,7 @@ var _ = Describe("FunAppClient ListStudent Pagination", func() {
 	Context("with unset limit", func() {
 		BeforeEach(func() {
 			_, listErr = client.StudentService.ListStudent(ctx, fun.StudentQuery{
-				Pagination: common.Pagination{Offset: 0, Limit: 0},
+				Offset: 0, Limit: 0,
 			})
 		})
 
@@ -55,7 +55,7 @@ var _ = Describe("FunAppClient ListStudent Pagination", func() {
 	Context("with explicit limit", func() {
 		BeforeEach(func() {
 			_, listErr = client.StudentService.ListStudent(ctx, fun.StudentQuery{
-				Pagination: common.Pagination{Offset: 2, Limit: 5},
+				Offset: 2, Limit: 5,
 			})
 		})
 

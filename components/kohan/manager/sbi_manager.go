@@ -205,7 +205,7 @@ func (s *SBIManagerImpl) DownloadRates(ctx context.Context) (err common.HttpErro
 	}
 
 	// Write to file
-	if err1 := os.WriteFile(s.filePath, []byte(csvContent), util.DEFAULT_PERM); err1 != nil {
+	if err1 := os.WriteFile(s.filePath, []byte(csvContent), util.DEFAULT_PERM); err1 != nil { //nolint:gosec // DEFAULT_PERM (0644) intentional for local SBI rates file
 		return common.NewServerError(err1)
 	}
 

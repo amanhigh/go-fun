@@ -58,8 +58,8 @@ var _ = BeforeSuite(func() {
 		spawned = false
 	} else {
 		logger.Info().Msg("FunApp: Starting (Not Running)")
-		parsedUrl, err := url.Parse(serviceUrl)
-		Expect(err).ToNot(HaveOccurred())
+		parsedUrl, parseErr := url.Parse(serviceUrl)
+		Expect(parseErr).ToNot(HaveOccurred())
 		host := parsedUrl.Hostname()
 		if host != "" && host != "localhost" && host != "127.0.0.1" {
 			Fail(fmt.Sprintf("Fallback local startup cannot serve non-local endpoint %q (host %q); start FunApp externally or use a localhost URL", serviceUrl, host))
