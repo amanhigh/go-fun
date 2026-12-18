@@ -65,7 +65,6 @@ func (p *Page) ParseAnchor(anchor *goquery.Selection) (text, link string) {
 	var ok bool
 	text = anchor.Text()
 	if link, ok = anchor.Attr(HREF); ok {
-		// BUG: [MEDIUM] Documents created by NewPage have no URL, causing a nil-pointer panic when ParseAnchor resolves an href.
 		link = fmt.Sprintf("https://%v%v", p.Document.Url.Host, link)
 	}
 	return

@@ -3,6 +3,7 @@ package util
 import (
 	"errors"
 	"net"
+	"sync"
 	"time"
 
 	"github.com/rs/zerolog/log"
@@ -35,6 +36,8 @@ policy := util.NewFallBackPolicy(db, time.Second * 2,"verticals")
 	},"ping"))
 */
 type FallBackPolicy struct {
+	// mu protects currentPool
+	mu sync.Mutex
 	// Current Pool which should be Used
 	currentPool int
 	// DB to do ping checks with ping resolver configured
@@ -103,32 +106,43 @@ successful Ping
 func (fb *FallBackPolicy) GetPool() (poolIndex int) {
 	select {
 	case err, ok := <-fb.errChan:
+		fb.mu.Lock()
 		// Process if errorChannel Open we are on Primary Pool
-		// BUG: [MEDIUM] Concurrent pool resolutions read and modify currentPool without synchronization, causing a data race during failover and recovery.
 		if ok && fb.currentPool == POOL_PRIMARY {
 			log.Error().Err(err).Msg("Falling Back to Master for Reads")
 			fb.currentPool = POOL_FALLBACK
 		}
 		// Serve Updated Pool
 		poolIndex = fb.currentPool
+		fb.mu.Unlock()
+		return poolIndex
 
 	case <-fb.ticker.C:
-		// At each Retry Interval, If we have switched to Fallback
+		fb.mu.Lock()
 		if fb.currentPool == POOL_FALLBACK {
-			// Try to Ping Slave if it is up
-			if err := fb.Ping(); err == nil {
-				fb.currentPool = POOL_PRIMARY
-				log.Info().Int("Pool", fb.currentPool).Msg("Slave Up reverting config for Reads.")
-			} else {
-				log.Warn().Int("Pool", fb.currentPool).Err(err).Msg("Pinged Slave still not up. Reads continue on master")
+			fb.mu.Unlock() // never hold mu across the network call
+			pingErr := fb.Ping()
+			fb.mu.Lock()
+			if fb.currentPool == POOL_FALLBACK {
+				if pingErr == nil {
+					fb.currentPool = POOL_PRIMARY
+					log.Info().Int("Pool", fb.currentPool).Msg("Slave Up reverting config for Reads.")
+				} else {
+					log.Warn().Int("Pool", fb.currentPool).Err(pingErr).Msg("Pinged Slave still not up. Reads continue on master")
+				}
 			}
-			poolIndex = fb.currentPool
 		}
+		poolIndex = fb.currentPool
+		fb.mu.Unlock()
+		return poolIndex
+
 	default:
+		fb.mu.Lock()
 		// Serve Current Pool
 		poolIndex = fb.currentPool
+		fb.mu.Unlock()
+		return poolIndex
 	}
-	return
 }
 
 /*

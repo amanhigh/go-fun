@@ -11,6 +11,10 @@ This system is designed to assist in these declarations by specifically focusing
 *   **Capital Gains/Losses:** Profits or losses realized from the sale of U.S. assets.
 *   **Asset Positions:** Valuation of U.S. asset holdings, crucial for Schedule FA (e.g., peak and year-end balances).
 
+**Note:** Fractional shares/positions are not supported or recommended in this workflow.
+Fractional holdings generally cannot be transferred across brokers (unlike whole shares, they
+typically must be liquidated before migrating), so holdings should be whole shares to remain portable if the broker changes.
+
 The subsequent sections will detail how each component of this tax summary is computed, referencing the data sources and methodologies employed.
 
 **Disclaimer:**

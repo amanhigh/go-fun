@@ -81,7 +81,7 @@ func runCreateDbMigrations(db *gorm.DB, cfg config.Db) (err error) {
 	}
 
 	if err = m.Up(); err == nil {
-		log.Info().Str("Source", cfg.MigrationSource).Str("DB", dbName).Msg("Migration Complete")
+		log.Info().Str("DB", dbName).Msg("Migration Complete")
 	} else if errors.Is(err, migrate.ErrNoChange) {
 		// Ignore No Change
 		err = nil
@@ -93,14 +93,13 @@ func MustCreateDb(cfg config.Db) *gorm.DB {
 	db, err := CreateDb(cfg)
 	if err != nil {
 		// BUG: [HIGH] Database initialization errors are swallowed, allowing callers to dereference a nil database or continue after failed migrations.
-		log.Error().Any("DbConfig", cfg).Err(err).Msg("Failed To Setup DB")
+		log.Error().Str("DBType", cfg.DbType).Err(err).Msg("Failed To Setup DB")
 	}
 	return db
 }
 
 func ConnectDb(cfg config.Db) (db *gorm.DB, err error) {
-	// BUG: [HIGH] Database connection, migration and failure logs expose credentials through unredacted connection URLs and configuration.
-	log.Info().Str("DBType", cfg.DbType).Str("Url", cfg.Url).Msg("Connecting to DB")
+	log.Info().Str("DBType", cfg.DbType).Msg("Connecting to DB")
 
 	var dialector gorm.Dialector
 
