@@ -73,11 +73,19 @@ fi
 echo -en "\033[1;33m Grub Install: Confirm (y/N) ?\033[0m \n";
 read confirm
 if [ "$confirm" == 'y' ]; then
-    echo -en "\033[1;33m Grub Setup \033[0m \n";
-    grub-install --target=x86_64-efi --bootloader-id=grub_uefi --recheck
-    grub-mkconfig -o /boot/grub/grub.cfg
+    echo -en "\033[1;33m Grub Install \033[0m \n";
+    grub-install --target=x86_64-efi --bootloader-id=grub_uefi --recheck || exit 1
 else
     echo -en "\033[1;34m Skipping Grub Install \033[0m \n";
+fi
+
+echo -en "\033[1;33m Grub Config: Confirm (y/N) ?\033[0m \n";
+read confirm
+if [ "$confirm" == 'y' ]; then
+    echo -en "\033[1;33m Grub Config \033[0m \n";
+    grub-mkconfig -o /boot/grub/grub.cfg || exit 1
+else
+    echo -en "\033[1;34m Skipping Grub Config \033[0m \n";
 fi
 
 #Populates /mnt/grub and /mnt/efi/EFI Folders

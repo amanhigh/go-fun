@@ -143,7 +143,7 @@ func (a *OSManagerImpl) recordTradeInfo(ticker, path string) (err error) {
 	var tradeInfo string
 	infoFile := filepath.Join(path, fmt.Sprintf("%s__%s.txt", ticker, time.Now().Format(DATE_FORMAT)))
 	if tradeInfo, err = tools.PromptText(TRADE_INFO); err == nil {
-		if err = os.WriteFile(infoFile, []byte(tradeInfo), util.DEFAULT_PERM); err != nil {
+		if err = os.WriteFile(infoFile, []byte(tradeInfo), util.DEFAULT_PERM); err != nil { //nolint:gosec // DEFAULT_PERM (0644) intentional for local trade-info file
 			log.Error().Str("Ticker", ticker).Err(err).Msg("Failed to write trade info")
 			return
 		}

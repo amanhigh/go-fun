@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"sync"
 	"time"
 
 	"github.com/DATA-DOG/go-sqlmock"
@@ -73,6 +74,53 @@ var _ = Describe("DbResolver", func() {
 				It("should be PRIMARY", func() {
 					Eventually(policy.GetPool).Should(Equal(util.POOL_PRIMARY))
 				})
+			})
+		})
+
+		Context("Saturated error channel", func() {
+			var done chan struct{}
+
+			BeforeEach(func() {
+				done = make(chan struct{})
+				go func() {
+					defer close(done)
+					for range 10 {
+						policy.ReportError(connErr)
+					}
+				}()
+				mock.ExpectQuery(queryRegex).WillReturnError(connErr)
+			})
+
+			It("should not block when flooding errors and should fall back", func() {
+				Eventually(done).Should(BeClosed())
+				Consistently(policy.GetPool).Should(Equal(util.POOL_FALLBACK))
+			})
+		})
+
+		Context("Concurrent GetPool", func() {
+			var results []int
+
+			BeforeEach(func() {
+				policy.ReportError(connErr)
+				mock.ExpectQuery(queryRegex).WillReturnError(connErr)
+
+				results = make([]int, 20)
+				var wg sync.WaitGroup
+				wg.Add(20)
+				for i := range 20 {
+					go func(idx int) {
+						defer wg.Done()
+						results[idx] = policy.GetPool()
+					}(i)
+				}
+				wg.Wait()
+			})
+
+			It("should return valid pool indexes and fall back", func() {
+				for _, result := range results {
+					Expect(result).To(SatisfyAny(Equal(util.POOL_PRIMARY), Equal(util.POOL_FALLBACK)))
+				}
+				Consistently(policy.GetPool).Should(Equal(util.POOL_FALLBACK))
 			})
 		})
 

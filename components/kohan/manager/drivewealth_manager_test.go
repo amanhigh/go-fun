@@ -174,6 +174,25 @@ var _ = Describe("DriveWealthManagerImpl", func() {
 			})
 		})
 
+		Context("when the 'Income' sheet is empty", func() {
+			It("should return an error without panicking", func() {
+				f := excelize.NewFile()
+				_, err := f.NewSheet(sheetNameIncome)
+				Expect(err).ToNot(HaveOccurred())
+				_, err = f.NewSheet(sheetNameTrades)
+				Expect(err).ToNot(HaveOccurred())
+				tradeHeaders := []string{"Date", "Time (in UTC)", "Name", "Ticker", "Activity", "Order Type", "Quantity", "Price Per Share (in USD)", "Cash Amount (in USD)", "Commission Charges (in USD)"}
+				Expect(f.SetSheetRow(sheetNameTrades, "A1", &tradeHeaders)).To(Succeed())
+				Expect(f.DeleteSheet("Sheet1")).To(Succeed())
+				Expect(f.SaveAs(basePath + "_2024.xlsx")).To(Succeed())
+
+				driveWealthManager = manager.NewDriveWealthManagerImpl(basePath)
+				_, err = driveWealthManager.Parse(testYear)
+				Expect(err).To(HaveOccurred())
+				Expect(err.Error()).To(ContainSubstring("no Dividend records found"))
+			})
+		})
+
 		Context("when the 'Trades' sheet is missing", func() {
 			It("should return an error", func() {
 				f := excelize.NewFile()

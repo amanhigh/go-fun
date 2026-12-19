@@ -143,8 +143,8 @@ func handleTimeParseError(err error) common.HttpError {
 
 // handleNumericError processes strconv parsing errors.
 func handleNumericError(err error) common.HttpError {
-	if numErr, ok := errors.AsType[*strconv.NumError](err); ok {
-		return common.NewHttpError(fmt.Sprintf("Query parameter '%s' must be numeric", numErr.Func), http.StatusBadRequest)
+	if _, ok := errors.AsType[*strconv.NumError](err); ok {
+		return common.NewHttpError("Query parameter value must be numeric", http.StatusBadRequest)
 	}
 	return nil
 }

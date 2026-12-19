@@ -41,7 +41,6 @@ definitions:
       createdAt:
         type: string
       createdBy:
-        description: 'TODO: Use a base GORM repository for common fields?'
         type: string
       gender:
         type: string
@@ -99,16 +98,12 @@ paths:
         in: query
         name: gender
         type: string
-      - description: Filter students by age
-        in: query
-        name: age
-        type: integer
       - description: Sort order
         enum:
         - asc
         - desc
         in: query
-        name: order
+        name: sort-order
         type: string
       - description: Sort by
         enum:
@@ -147,9 +142,9 @@ paths:
       - application/json
       responses:
         "201":
-          description: Id of created student
+          description: Created
           schema:
-            type: string
+            $ref: '#/definitions/fun.Student'
         "400":
           description: Bad Request
           schema:
@@ -175,8 +170,8 @@ paths:
       produces:
       - application/json
       responses:
-        "200":
-          description: DELETED
+        "204":
+          description: No Content
           schema:
             type: string
         "404":

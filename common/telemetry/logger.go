@@ -32,7 +32,7 @@ func InitLogger(conf config.Log) {
 	}
 
 	// Add the OTEL Trace Hook
-	log.Hook(NewZeroOtelHook())
+	log.Logger = log.Hook(NewZeroOtelHook())
 }
 
 func InitTestLogger(buffer *bytes.Buffer) {
@@ -69,7 +69,7 @@ func (h *ZeroOtelHook) Run(e *zerolog.Event, level zerolog.Level, msg string) {
 	span.AddEvent("log", trace.WithAttributes(attrs...))
 
 	// Set status if level is error
-	if level <= zerolog.ErrorLevel {
+	if level >= zerolog.ErrorLevel {
 		span.SetStatus(codes.Error, msg)
 	}
 }

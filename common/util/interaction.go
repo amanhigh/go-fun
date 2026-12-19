@@ -37,7 +37,7 @@ func DisplayMenu(msg string, options []string) (int, string) {
 		color.White(fmt.Sprintf("%v. %v", i+1, option))
 	}
 	input := PromptInput("Please Select an Option.")
-	if selection, err := strconv.Atoi(input); err == nil {
+	if selection, err := strconv.Atoi(input); err == nil && selection >= 1 && selection <= len(options) {
 		return selection, options[selection-1]
 	}
 	return -1, "INVALID"

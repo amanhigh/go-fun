@@ -709,7 +709,7 @@ func colLetter(i int) string {
 
 // writeTTRatesSheet creates the "TT Rates" sheet with FY month-end rate reference data.
 // Rows are sorted by ActualDate descending (latest rates first). Month/Year labels are derived
-// from each rate's ActualDate.AddDate(0, 1, 0), so the applicable month follows the SBI rate date.
+// from the first day of the month following each rate's ActualDate, so the applicable month follows the SBI rate date.
 // Each row shows the actual rate date, the TT buy rate, a clickable PDF link when available,
 // and the day of the week.
 func (e *ExcelManagerImpl) writeTTRatesSheet(ctx context.Context, f *excelize.File, year int, rates []tax.MonthEndRate) error {
@@ -724,13 +724,13 @@ func (e *ExcelManagerImpl) writeTTRatesSheet(ctx context.Context, f *excelize.Fi
 
 		// Derive Month/Year label from ActualDate's next month.
 		// This ensures the latest rate correctly reflects its applicable month
-		// (e.g., a Feb 20 rate is labeled MAR).
+		// (e.g., a month-end Feb 29 rate is labeled MAR).
 		// Fall back to index-based Apr→Mar order for zero ActualDate values.
 		var labelDate time.Time
 		if rate.ActualDate.IsZero() {
 			labelDate = time.Date(year, time.April, 1, 0, 0, 0, 0, time.UTC).AddDate(0, idx, 0)
 		} else {
-			labelDate = rate.ActualDate.AddDate(0, 1, 0)
+			labelDate = time.Date(rate.ActualDate.Year(), rate.ActualDate.Month()+1, 1, 0, 0, 0, 0, rate.ActualDate.Location())
 		}
 		monthLabel := strings.ToUpper(labelDate.Format("Jan"))
 		fyYear := labelDate.Year()

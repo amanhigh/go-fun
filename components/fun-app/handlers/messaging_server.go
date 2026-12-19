@@ -57,6 +57,7 @@ func (ms *MessagingServer) registerHandlers(
 
 // registerConsumer wires a consumer with metadata normalization and recovery.
 func (ms *MessagingServer) registerConsumer(topic string, handler message.NoPublishHandlerFunc) {
+	// BUG: [MEDIUM] Permanent handler errors are negatively acknowledged without terminal handling, causing unlimited GoChannel redelivery.
 	h := ms.router.AddConsumerHandler(topic, topic, ms.subscriber, handler)
 	h.AddMiddleware(util.SagaMetadataMiddleware())
 	h.AddMiddleware(middleware.Recoverer)

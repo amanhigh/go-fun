@@ -122,7 +122,7 @@ var _ = Describe("AccountRepository", func() {
 		BeforeEach(func() {
 			// Create test file
 			accountsFile := filepath.Join(testDir, "accounts_2024.csv")
-			err = os.WriteFile(accountsFile, []byte(testAccountsCSV), util.DEFAULT_PERM)
+			err = os.WriteFile(accountsFile, []byte(testAccountsCSV), util.DEFAULT_PERM) //nolint:gosec // DEFAULT_PERM (0644) intentional for test fixture
 			Expect(err).ToNot(HaveOccurred())
 		})
 
@@ -153,7 +153,7 @@ var _ = Describe("AccountRepository", func() {
 
 			It("should handle malformed CSV", func() {
 				malformedFile := filepath.Join(testDir, "accounts_2025.csv")
-				err := os.WriteFile(malformedFile, []byte("invalid,csv,data"), util.DEFAULT_PERM)
+				err := os.WriteFile(malformedFile, []byte("invalid,csv,data"), util.DEFAULT_PERM) //nolint:gosec // DEFAULT_PERM fixture
 				Expect(err).ToNot(HaveOccurred())
 
 				accounts, httpErr := accountRepo.GetAllRecordsForYear(ctx, 2025)
@@ -165,7 +165,7 @@ var _ = Describe("AccountRepository", func() {
 
 			It("should handle empty CSV file", func() {
 				emptyFile := filepath.Join(testDir, "accounts_2026.csv")
-				err := os.WriteFile(emptyFile, []byte(""), util.DEFAULT_PERM)
+				err := os.WriteFile(emptyFile, []byte(""), util.DEFAULT_PERM) //nolint:gosec // DEFAULT_PERM fixture
 				Expect(err).ToNot(HaveOccurred())
 
 				accounts, httpErr := accountRepo.GetAllRecordsForYear(ctx, 2026)
@@ -177,7 +177,7 @@ var _ = Describe("AccountRepository", func() {
 
 			It("should handle CSV with only headers", func() {
 				headerOnlyFile := filepath.Join(testDir, "accounts_2027.csv")
-				err := os.WriteFile(headerOnlyFile, []byte("Symbol,Quantity,Cost,MarketValue"), util.DEFAULT_PERM)
+				err := os.WriteFile(headerOnlyFile, []byte("Symbol,Quantity,Cost,MarketValue"), util.DEFAULT_PERM) //nolint:gosec // fixture
 				Expect(err).ToNot(HaveOccurred())
 
 				accounts, httpErr := accountRepo.GetAllRecordsForYear(ctx, 2027)
@@ -187,7 +187,7 @@ var _ = Describe("AccountRepository", func() {
 
 			It("should handle file access permission issues", func() {
 				restrictedFile := filepath.Join(testDir, "accounts_2028.csv")
-				err := os.WriteFile(restrictedFile, []byte(testAccountsCSV), util.DEFAULT_PERM)
+				err := os.WriteFile(restrictedFile, []byte(testAccountsCSV), util.DEFAULT_PERM) //nolint:gosec // fixture
 				Expect(err).ToNot(HaveOccurred())
 
 				// Remove read permissions

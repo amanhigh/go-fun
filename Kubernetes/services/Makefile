@@ -80,7 +80,7 @@ helm-add:
 	helm repo add go-fun https://amanhigh.github.io/go-fun
 	helm repo add stakater https://stakater.github.io/stakater-charts
 	helm repo add bitnami https://charts.bitnami.com/bitnami
-	helm repo add istio https://istio-release.storage.googleapis.com/charts
+	helm repo add istio https://blob.istio.io/istio-release/charts --force-update
 	helm repo add kiali https://kiali.org/helm-charts
 	helm repo add opa https://open-policy-agent.github.io/kube-mgmt/charts
 	helm repo add hashicorp https://helm.releases.hashicorp.com

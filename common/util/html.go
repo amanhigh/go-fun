@@ -22,15 +22,15 @@ type Page struct {
 }
 
 func NewPageUsingClient(rawUrl string, client *resty.Client) (page *Page) {
-	response := ""
-	if _, err := client.R().SetResult(&response).Get(rawUrl); err == nil {
-		if root, parseErr := html.Parse(strings.NewReader(response)); parseErr == nil {
+	resp, err := client.R().Get(rawUrl)
+	if err == nil {
+		if root, parseErr := html.Parse(strings.NewReader(resp.String())); parseErr == nil {
 			doc := goquery.NewDocumentFromNode(root)
 			doc.Url, _ = url.Parse(rawUrl)
 			page = &Page{}
 			page.Document = doc
 		} else {
-			log.Error().Err(err).Msg("Error Parsing Response")
+			log.Error().Err(parseErr).Msg("Error Parsing Response")
 		}
 	} else {
 		log.Error().Str("URL", rawUrl).Err(err).Msg("Error Querying URL")
@@ -38,20 +38,24 @@ func NewPageUsingClient(rawUrl string, client *resty.Client) (page *Page) {
 	return
 }
 
-func NewPage(url string) *Page {
+func NewPage(rawURL string) *Page {
 	client := resty.New().
 		SetTimeout(config.DefaultHttpConfig.RequestTimeout)
 
-	response, err := client.R().Get(url)
+	response, err := client.R().Get(rawURL)
 	if err != nil {
-		log.Fatal().Str("URL", url).Err(err).Msg("Unable to create page")
+		log.Fatal().Str("URL", rawURL).Err(err).Msg("Unable to create page")
 		return nil
 	}
 
 	doc, err := goquery.NewDocumentFromReader(strings.NewReader(response.String()))
 	if err != nil {
-		log.Fatal().Str("URL", url).Err(err).Msg("Unable to parse page")
+		log.Fatal().Str("URL", rawURL).Err(err).Msg("Unable to parse page")
 		return nil
+	}
+
+	if parsedURL, parseErr := url.Parse(rawURL); parseErr == nil {
+		doc.Url = parsedURL
 	}
 
 	return &Page{Document: doc}
