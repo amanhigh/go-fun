@@ -63,6 +63,7 @@ func (em *EnrollmentManager) EnrollStudent(ctx context.Context, studentID string
 		return fun.Enrollment{}, err
 	}
 
+	// BUG: [HIGH] Enrollment persistence commits before publication, so a failed publish leaves an initiated enrollment with no command to advance it.
 	if publishErr := em.EnrollmentPublisher.Enroll(ctx, *enrollment); publishErr != nil {
 		return fun.Enrollment{}, publishErr
 	}
@@ -112,6 +113,7 @@ func (em *EnrollmentManager) updateStatusByID(ctx context.Context, enrollmentID,
 	var persisted fun.Enrollment
 
 	err := em.EnrollmentRepository.UseOrCreateTx(ctx, func(c context.Context) common.HttpError {
+		// BUG: [HIGH] Re-enrollment reuses the same ID, allowing stale seat events from an earlier attempt to finalize the current enrollment.
 		if findErr := em.EnrollmentRepository.FindById(c, enrollmentID, &persisted); findErr != nil {
 			return findErr
 		}

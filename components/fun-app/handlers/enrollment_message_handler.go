@@ -30,5 +30,5 @@ func (h *EnrollmentMessageHandlerImpl) HandleEnrollCmd(msg *message.Message) err
 		return err
 	}
 
-	return h.Manager.EnrollCmd(msg.Context(), cmd)
+	return h.Manager.EnrollCmd(msg.Context(), cmd) //nolint:wrapcheck // own manager error returned unwrapped by design
 }

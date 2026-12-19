@@ -57,7 +57,7 @@ var _ = Describe("Jwt", func() {
 			// Unmarshal Private Key Pem
 			unmarshalPrivate, err = UnmarshalRSAPrivateKey(string(privatePem))
 			Expect(err).ToNot(HaveOccurred())
-			Expect(unmarshalPrivate).To(Equal(privateKey))
+			Expect(privateKey.Equal(unmarshalPrivate)).To(BeTrue())
 		})
 
 		It("should unmarshal Public Key", func() {

@@ -2,6 +2,8 @@ package it_test
 
 import (
 	"context"
+	"fmt"
+	"net/url"
 	"os"
 	"time"
 
@@ -56,7 +58,17 @@ var _ = BeforeSuite(func() {
 		spawned = false
 	} else {
 		logger.Info().Msg("FunApp: Starting (Not Running)")
-		os.Setenv("PORT", DEFAULT_PORT)
+		parsedUrl, parseErr := url.Parse(serviceUrl)
+		Expect(parseErr).ToNot(HaveOccurred())
+		host := parsedUrl.Hostname()
+		if host != "" && host != "localhost" && host != "127.0.0.1" {
+			Fail(fmt.Sprintf("Fallback local startup cannot serve non-local endpoint %q (host %q); start FunApp externally or use a localhost URL", serviceUrl, host))
+		}
+		port := parsedUrl.Port()
+		if port == "" {
+			port = DEFAULT_PORT
+		}
+		os.Setenv("PORT", port)
 		go common.RunFunApp()
 
 		// Health Check every 1 second until Healthy or 5 Second Timeout

@@ -130,6 +130,7 @@ func (h *HttpServerImpl) listenAndServe(errChan chan<- error, stopped <-chan str
 }
 
 func (h *HttpServerImpl) waitForShutdown(errChan chan<- error, stopped <-chan struct{}) {
+	// BUG: [MEDIUM] When ListenAndServe fails at startup, Start returns via errChan while waitForShutdown stays blocked in Wait, leaking the shutdown goroutine until process exit.
 	shutdownCtx := h.shutdown.Wait()
 
 	h.lifecycle.BeforeShutdown(shutdownCtx)

@@ -6,6 +6,7 @@ import (
 	"embed"
 	"errors"
 	"fmt"
+	"os"
 	"strings"
 
 	"github.com/amanhigh/go-fun/models"
@@ -46,24 +47,44 @@ func CreateDb(cfg config.Db) (db *gorm.DB, err error) {
 
 	/* Migrate DB */
 	if err == nil && cfg.AutoMigrate {
-		/* GoMigrate if Source is Provided */
-		if cfg.MigrationSource != "" {
-			var m *migrate.Migrate
+		err = runCreateDbMigrations(db, cfg)
+	}
+	return
+}
 
-			// Build Source and DB Url
-			sourceURL := fmt.Sprintf("file://%v", cfg.MigrationSource)
-			dbUrl := fmt.Sprintf("mysql://%v", cfg.Url)
+// runCreateDbMigrations runs GoMigrate migrations when a source is provided.
+// migrate.ErrNoChange is ignored, matching CreateDb's previous inline behavior.
+func runCreateDbMigrations(db *gorm.DB, cfg config.Db) (err error) {
+	/* GoMigrate if Source is Provided */
+	if cfg.MigrationSource == "" {
+		return nil
+	}
 
-			// Run Go Migrate
-			if m, err = migrate.New(sourceURL, dbUrl); err == nil {
-				if err = m.Up(); err == nil {
-					log.Info().Str("Source", sourceURL).Str("DB", dbUrl).Msg("Migration Complete")
-				} else if errors.Is(err, migrate.ErrNoChange) {
-					// Ignore No Change
-					err = nil
-				}
-			}
-		}
+	sqlDB, err := db.DB()
+	if err != nil {
+		return
+	}
+
+	driver, dbName, err := createMigrationDriver(sqlDB, db.Name())
+	if err != nil {
+		return
+	}
+
+	source, err := iofs.New(os.DirFS(cfg.MigrationSource), ".")
+	if err != nil {
+		return
+	}
+
+	m, err := migrate.NewWithInstance("iofs", source, dbName, driver)
+	if err != nil {
+		return
+	}
+
+	if err = m.Up(); err == nil {
+		log.Info().Str("DB", dbName).Msg("Migration Complete")
+	} else if errors.Is(err, migrate.ErrNoChange) {
+		// Ignore No Change
+		err = nil
 	}
 	return
 }
@@ -71,13 +92,14 @@ func CreateDb(cfg config.Db) (db *gorm.DB, err error) {
 func MustCreateDb(cfg config.Db) *gorm.DB {
 	db, err := CreateDb(cfg)
 	if err != nil {
-		log.Error().Any("DbConfig", cfg).Err(err).Msg("Failed To Setup DB")
+		// BUG: [HIGH] Database initialization errors are swallowed, allowing callers to dereference a nil database or continue after failed migrations.
+		log.Error().Str("DBType", cfg.DbType).Err(err).Msg("Failed To Setup DB")
 	}
 	return db
 }
 
 func ConnectDb(cfg config.Db) (db *gorm.DB, err error) {
-	log.Info().Str("DBType", cfg.DbType).Str("Url", cfg.Url).Msg("Connecting to DB")
+	log.Info().Str("DBType", cfg.DbType).Msg("Connecting to DB")
 
 	var dialector gorm.Dialector
 

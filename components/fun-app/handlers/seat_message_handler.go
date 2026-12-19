@@ -40,7 +40,7 @@ func (h *SeatMessageHandlerImpl) HandleAllocateSeatCmd(msg *message.Message) err
 		return err
 	}
 
-	return h.SeatManager.AllocateSeat(msg.Context(), cmd)
+	return h.SeatManager.AllocateSeat(msg.Context(), cmd) //nolint:wrapcheck // own manager error returned unwrapped by design
 }
 
 func (h *SeatMessageHandlerImpl) HandleSeatReservedEvt(msg *message.Message) error {
@@ -49,7 +49,7 @@ func (h *SeatMessageHandlerImpl) HandleSeatReservedEvt(msg *message.Message) err
 		return err
 	}
 	e := fun.Enrollment{ID: evt.EnrollmentID, StudentID: evt.StudentID, Grade: evt.Grade}
-	return h.EnrollmentManager.OnSeatReservedEvt(msg.Context(), e)
+	return h.EnrollmentManager.OnSeatReservedEvt(msg.Context(), e) //nolint:wrapcheck // own manager error returned unwrapped by design
 }
 
 func (h *SeatMessageHandlerImpl) HandleSeatWaitlistedEvt(msg *message.Message) error {
@@ -60,7 +60,7 @@ func (h *SeatMessageHandlerImpl) HandleSeatWaitlistedEvt(msg *message.Message) e
 	enrollment := fun.Enrollment{ID: evt.EnrollmentID, StudentID: evt.StudentID, Grade: evt.Grade}
 	// TODO: Waitlisted flow ends here — add exponential backoff retry to re-check seat availability before terminal failure.
 	// Persist WAITLISTED state via manager sink (idempotent).
-	return h.EnrollmentManager.UpdateToWaitlisted(msg.Context(), enrollment)
+	return h.EnrollmentManager.UpdateToWaitlisted(msg.Context(), enrollment) //nolint:wrapcheck // own manager error returned unwrapped by design
 }
 
 // HandleSeatAllocationFailedEvt compensates a failed seat allocation by cancelling the enrollment.
@@ -69,12 +69,13 @@ func (h *SeatMessageHandlerImpl) HandleSeatAllocationFailedEvt(msg *message.Mess
 	if err != nil {
 		return err
 	}
-	return h.EnrollmentManager.CancelEnrollment(msg.Context(), evt.EnrollmentID)
+	return h.EnrollmentManager.CancelEnrollment(msg.Context(), evt.EnrollmentID) //nolint:wrapcheck // own manager error returned unwrapped by design
 }
 
 // HandleDeadLetteredAllocateSeatCmd publishes the allocation failure event.
 func (h *SeatMessageHandlerImpl) HandleDeadLetteredAllocateSeatCmd(msg *message.Message) error {
 	var cmd fun.AllocateSeatCmdV1
+	// BUG: [HIGH] Dead-letter recovery skips command validation, allowing invalid allocation requests to trigger cancellation of an existing enrollment.
 	if err := json.Unmarshal(msg.Payload, &cmd); err != nil {
 		return fmt.Errorf("unmarshal dead-lettered allocate seat cmd v1: %w", err)
 	}
@@ -85,5 +86,5 @@ func (h *SeatMessageHandlerImpl) HandleDeadLetteredAllocateSeatCmd(msg *message.
 	if reason == "" {
 		reason = defaultSeatAllocationFailureReason
 	}
-	return h.SeatManager.PublishSeatAllocationFailed(msg.Context(), fun.Enrollment{ID: cmd.EnrollmentID, StudentID: cmd.StudentID}, reason)
+	return h.SeatManager.PublishSeatAllocationFailed(msg.Context(), fun.Enrollment{ID: cmd.EnrollmentID, StudentID: cmd.StudentID}, reason) //nolint:wrapcheck // own manager error unwrapped by design
 }

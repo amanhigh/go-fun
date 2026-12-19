@@ -94,7 +94,8 @@ var _ = Describe("HttpServer", func() {
 
 		AfterEach(func() {
 			select {
-			case <-serverDone:
+			case err := <-serverDone:
+				_ = err
 			default:
 			}
 		})
@@ -153,7 +154,8 @@ var _ = Describe("HttpServer", func() {
 
 		AfterEach(func() {
 			select {
-			case <-serverDone:
+			case err := <-serverDone:
+				_ = err
 			default:
 			}
 		})

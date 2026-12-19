@@ -230,6 +230,16 @@ var _ = Describe("FileSystem", func() {
 			err := util.FindReplaceFile("nonexistent.txt", "pattern", "replacement")
 			Expect(err).To(HaveOccurred())
 		})
+
+		It("should return an error for a read-only file", func() {
+			err := os.WriteFile(testFile, []byte("Hello World"), 0600)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(os.Chmod(testFile, 0400)).To(Succeed())
+			DeferCleanup(func() { _ = os.Chmod(testFile, 0600) })
+
+			err = util.FindReplaceFile(testFile, "World", "Universe")
+			Expect(err).To(HaveOccurred())
+		})
 	})
 
 	Context("ReplaceContent", func() {
@@ -248,6 +258,20 @@ var _ = Describe("FileSystem", func() {
 		It("should handle non-existent file gracefully", func() {
 			// Should not panic - logs error internally
 			util.ReplaceContent("nonexistent.txt", "pattern", "replacement")
+		})
+
+		It("should leave file unchanged and not panic on invalid regex", func() {
+			content := "original content"
+			err := os.WriteFile(testFile, []byte(content), 0600)
+			Expect(err).NotTo(HaveOccurred())
+
+			Expect(func() {
+				util.ReplaceContent(testFile, "[invalid", "replacement")
+			}).ToNot(Panic())
+
+			newContent, err := os.ReadFile(testFile)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(string(newContent)).To(Equal(content))
 		})
 	})
 

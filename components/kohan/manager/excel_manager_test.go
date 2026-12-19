@@ -953,10 +953,12 @@ var _ = Describe("ExcelManagerImpl", func() {
 			)
 
 			BeforeEach(func() {
-				marDate := mustParseDate("2023-03-15")
-				aprDate := mustParseDate("2023-04-15")
-				junDate := mustParseDate("2023-06-15") // Thursday
-				febDate := mustParseDate("2024-02-20") // Tuesday
+				marDate := mustParseDate("2023-03-31") // Friday
+				// Apr 30, 2023 was Sunday, so Apr 28 is the last valid business-day month-end example.
+				aprDate := mustParseDate("2023-04-28")   // Friday
+				junDate := mustParseDate("2023-06-30")   // Friday
+				jan31Date := mustParseDate("2024-01-31") // Wednesday
+				febDate := mustParseDate("2024-02-29")   // Thursday
 
 				sampleSummary = tax.Summary{
 					Year: testYear,
@@ -964,6 +966,7 @@ var _ = Describe("ExcelManagerImpl", func() {
 						{Rate: 82.00, ActualDate: marDate, PDFFile: "-"},
 						{Rate: 82.10, ActualDate: aprDate, PDFFile: "https://sbi.com/apr23.pdf"},
 						{Rate: 82.30, ActualDate: junDate, PDFFile: "https://sbi.com/jun23.pdf"},
+						{Rate: 82.85, ActualDate: jan31Date, PDFFile: "-"},
 						{Rate: 83.05, ActualDate: febDate, PDFFile: "https://sbi.com/feb24.pdf"},
 					},
 				}
@@ -984,7 +987,7 @@ var _ = Describe("ExcelManagerImpl", func() {
 
 				rows, err := f.GetRows(sheetName)
 				Expect(err).ToNot(HaveOccurred())
-				Expect(rows).To(HaveLen(5), "Header + 4 data rows")
+				Expect(rows).To(HaveLen(6), "Header + 5 data rows")
 
 				// Verify exact headers
 				expectedHeaders := []string{
@@ -993,41 +996,50 @@ var _ = Describe("ExcelManagerImpl", func() {
 				Expect(rows[0]).To(Equal(expectedHeaders))
 
 				// Sorted-row contract: ActualDate descending
-				// Row 2: febDate (2024-02-20) → MAR 2024, Tuesday
+				// Row 2: febDate (2024-02-29) → MAR 2024, Thursday
 				Expect(rows[1][0]).To(Equal("MAR"), "row 2: Month")
 				Expect(rows[1][1]).To(Equal("2024"), "row 2: Year")
-				Expect(rows[1][2]).To(Equal("2024-02-20"), "row 2: TTDate")
+				Expect(rows[1][2]).To(Equal("2024-02-29"), "row 2: TTDate")
 				rate2, err := getCellFloat(f, sheetName, "D2")
 				Expect(err).ToNot(HaveOccurred())
 				Expect(rate2).To(BeNumerically("~", 83.05, 0.001), "row 2: TTRate")
-				Expect(rows[1][5]).To(Equal("Tuesday"), "row 2: DayOfWeek")
+				Expect(rows[1][5]).To(Equal("Thursday"), "row 2: DayOfWeek")
 
-				// Row 3: junDate (2023-06-15) → JUL 2023, Thursday
-				Expect(rows[2][0]).To(Equal("JUL"), "row 3: Month")
-				Expect(rows[2][1]).To(Equal("2023"), "row 3: Year")
-				Expect(rows[2][2]).To(Equal("2023-06-15"), "row 3: TTDate")
+				// Row 3: jan31Date (2024-01-31) → FEB 2024, Wednesday (month-end must not skip February)
+				Expect(rows[2][0]).To(Equal("FEB"), "row 3: Month")
+				Expect(rows[2][1]).To(Equal("2024"), "row 3: Year")
+				Expect(rows[2][2]).To(Equal("2024-01-31"), "row 3: TTDate")
 				rate3, err := getCellFloat(f, sheetName, "D3")
 				Expect(err).ToNot(HaveOccurred())
-				Expect(rate3).To(BeNumerically("~", 82.30, 0.001), "row 3: TTRate")
-				Expect(rows[2][5]).To(Equal("Thursday"), "row 3: DayOfWeek")
+				Expect(rate3).To(BeNumerically("~", 82.85, 0.001), "row 3: TTRate")
+				Expect(rows[2][5]).To(Equal("Wednesday"), "row 3: DayOfWeek")
 
-				// Row 4: aprDate (2023-04-15) → MAY 2023, Saturday
-				Expect(rows[3][0]).To(Equal("MAY"), "row 4: Month")
+				// Row 4: junDate (2023-06-30) → JUL 2023, Friday
+				Expect(rows[3][0]).To(Equal("JUL"), "row 4: Month")
 				Expect(rows[3][1]).To(Equal("2023"), "row 4: Year")
-				Expect(rows[3][2]).To(Equal("2023-04-15"), "row 4: TTDate")
+				Expect(rows[3][2]).To(Equal("2023-06-30"), "row 4: TTDate")
 				rate4, err := getCellFloat(f, sheetName, "D4")
 				Expect(err).ToNot(HaveOccurred())
-				Expect(rate4).To(BeNumerically("~", 82.10, 0.001), "row 4: TTRate")
-				Expect(rows[3][5]).To(Equal("Saturday"), "row 4: DayOfWeek")
+				Expect(rate4).To(BeNumerically("~", 82.30, 0.001), "row 4: TTRate")
+				Expect(rows[3][5]).To(Equal("Friday"), "row 4: DayOfWeek")
 
-				// Row 5: marDate (2023-03-15) → APR 2023, Wednesday (year-boundary: label month is different calendar month)
-				Expect(rows[4][0]).To(Equal("APR"), "row 5: Month")
+				// Row 5: aprDate (2023-04-28) → MAY 2023, Friday
+				Expect(rows[4][0]).To(Equal("MAY"), "row 5: Month")
 				Expect(rows[4][1]).To(Equal("2023"), "row 5: Year")
-				Expect(rows[4][2]).To(Equal("2023-03-15"), "row 5: TTDate")
+				Expect(rows[4][2]).To(Equal("2023-04-28"), "row 5: TTDate")
 				rate5, err := getCellFloat(f, sheetName, "D5")
 				Expect(err).ToNot(HaveOccurred())
-				Expect(rate5).To(BeNumerically("~", 82.00, 0.001), "row 5: TTRate")
-				Expect(rows[4][5]).To(Equal("Wednesday"), "row 5: DayOfWeek")
+				Expect(rate5).To(BeNumerically("~", 82.10, 0.001), "row 5: TTRate")
+				Expect(rows[4][5]).To(Equal("Friday"), "row 5: DayOfWeek")
+
+				// Row 6: marDate (2023-03-31) → APR 2023, Friday (year-boundary: label month is different calendar month)
+				Expect(rows[5][0]).To(Equal("APR"), "row 6: Month")
+				Expect(rows[5][1]).To(Equal("2023"), "row 6: Year")
+				Expect(rows[5][2]).To(Equal("2023-03-31"), "row 6: TTDate")
+				rate6, err := getCellFloat(f, sheetName, "D6")
+				Expect(err).ToNot(HaveOccurred())
+				Expect(rate6).To(BeNumerically("~", 82.00, 0.001), "row 6: TTRate")
+				Expect(rows[5][5]).To(Equal("Friday"), "row 6: DayOfWeek")
 
 				// One HTTP URL hyperlink case (row 2: febDate → "https://sbi.com/feb24.pdf")
 				hasLink, target, err := f.GetCellHyperLink(sheetName, "E2")
@@ -1038,17 +1050,17 @@ var _ = Describe("ExcelManagerImpl", func() {
 				Expect(err).ToNot(HaveOccurred())
 				Expect(val).To(Equal("PDF"), "URL PDFFile cell value should be 'PDF'")
 
-				// One plain non-URL case (row 5: marDate → "-")
-				hasLink, _, err = f.GetCellHyperLink(sheetName, "E5")
+				// One plain non-URL case (row 6: marDate → "-")
+				hasLink, _, err = f.GetCellHyperLink(sheetName, "E6")
 				Expect(err).ToNot(HaveOccurred())
 				Expect(hasLink).To(BeFalse(), "non-URL PDFFile should not produce a hyperlink")
-				val, err = f.GetCellValue(sheetName, "E5")
+				val, err = f.GetCellValue(sheetName, "E6")
 				Expect(err).ToNot(HaveOccurred())
 				Expect(val).To(Equal("-"), "non-URL PDFFile cell value should be the raw string")
 
 				// Verify AutoFilter range covers header + data rows only (excludes totals)
 				ranges := readAutoFilterRanges(tempOutputFilePath)
-				Expect(ranges).To(HaveKeyWithValue(sheetName, "$A$1:$F$5"))
+				Expect(ranges).To(HaveKeyWithValue(sheetName, "$A$1:$F$6"))
 			})
 
 			It("should fall back to APR→Mar index-based labels for zero ActualDate rows with empty TTDate", func() {

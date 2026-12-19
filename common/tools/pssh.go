@@ -52,7 +52,9 @@ func (p *Pssh) Run(cmd, cluster string, parallelism int, disableOutput bool) {
 func (p *Pssh) RunRange(cmd, cluster string, parallelism int, disableOutput bool, start, end int) {
 	if start != -1 && end != -1 {
 		subClusterName := cluster + "m"
-		ExtractSubCluster(cluster, subClusterName, start-1, end)
+		if !ExtractSubCluster(cluster, subClusterName, start-1, end) {
+			return
+		}
 		p.Run(cmd, subClusterName, parallelism, disableOutput)
 	} else {
 		p.Run(cmd, cluster, parallelism, disableOutput)
@@ -64,14 +66,19 @@ func clearOutputPaths() {
 	util.ClearDirectory(config.ERROR_PATH)
 }
 
-func ExtractSubCluster(clusterName, subClusterName string, start, end int) {
+func ExtractSubCluster(clusterName, subClusterName string, start, end int) bool {
 	ips := util.ReadAllLines(getClusterFile(clusterName))
+	if start < 0 || end < start || end > len(ips) {
+		log.Error().Str("Cluster", clusterName).Str("SubCluster", subClusterName).Int("Start", start).Int("End", end).Int("Hosts", len(ips)).Msg("Invalid cluster range")
+		return false
+	}
 	WriteClusterFile(subClusterName, strings.Join(ips[start:end], "\n"))
+	return true
 }
 
 func WriteClusterFile(clusterName, content string) {
 	filePath := getClusterFile(clusterName)
-	if err := os.WriteFile(filePath, []byte(content), util.DEFAULT_PERM); err != nil {
+	if err := os.WriteFile(filePath, []byte(content), util.DEFAULT_PERM); err != nil { //nolint:gosec // DEFAULT_PERM (0644) intentional for cluster file writes
 		log.Error().Err(err).Str("Cluster", clusterName).Str("Path", filePath).Msg("Failed to write cluster file")
 	}
 }
@@ -91,7 +98,7 @@ func RemoveCluster(mainClusterName, removeClusterName string) int {
 
 func GetClusterHost(clusterName string, index int) string {
 	ips := ReadClusterFile(clusterName)
-	if index > len(ips) {
+	if index < 1 || index > len(ips) {
 		return "INVALID"
 	}
 	return ips[index-1]
@@ -138,6 +145,10 @@ func computeMd5Hashes(files map[string][]string) (map[string]*util.Md5Info, []*u
 }
 
 func analyzeMd5Results(cmd, cluster string, _ map[string]*util.Md5Info, sortList []*util.Md5Info) {
+	if len(sortList) == 0 {
+		log.Warn().Str("Cluster", cluster).Str("CMD", cmd).Msg("MD5 check returned no results")
+		return
+	}
 	if len(sortList) > 1 {
 		logMultipleMd5(cmd, cluster, sortList)
 		compareMd5Results(cluster, sortList)

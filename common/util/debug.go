@@ -10,7 +10,7 @@ import (
 func DebugControl(flag bool) {
 	if flag {
 		log.Info().Msg("Enabling Debug Mode")
-		if err := os.WriteFile(config.DEBUG_FILE, []byte{}, DEFAULT_PERM); err != nil {
+		if err := os.WriteFile(config.DEBUG_FILE, []byte{}, DEFAULT_PERM); err != nil { //nolint:gosec // DEFAULT_PERM (0644) intentional for debug marker file
 			log.Error().Err(err).Str("Path", config.DEBUG_FILE).Msg("Failed to enable debug mode")
 		}
 	} else {

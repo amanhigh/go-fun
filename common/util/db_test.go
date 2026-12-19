@@ -11,6 +11,7 @@ import (
 	"github.com/amanhigh/go-fun/common/util"
 	"github.com/amanhigh/go-fun/models"
 	"github.com/amanhigh/go-fun/models/common"
+	"github.com/amanhigh/go-fun/models/config"
 	"github.com/glebarez/sqlite"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -174,6 +175,40 @@ var _ = Describe("DBUtil", Ordered, Label(models.GINKGO_SLOW), func() {
 					err := util.RunMigrations(nil, migrationFS, migrationDir)
 					Expect(err).To(HaveOccurred())
 				}).To(Panic())
+			})
+		})
+	})
+
+	Context("CreateDb", func() {
+		Context("SQLite file migrations", func() {
+			var cfg config.Db
+
+			BeforeEach(func() {
+				cfg = config.Db{
+					DbType:          models.SQLITE,
+					AutoMigrate:     true,
+					MigrationSource: "testdata/migrations",
+					LogLevel:        logger.Silent,
+				}
+			})
+
+			It("should run migrations and be idempotent", func() {
+				db, err := util.CreateDb(cfg)
+				Expect(err).ToNot(HaveOccurred())
+				DeferCleanup(func() {
+					sqlDB, _ := db.DB()
+					sqlDB.Close()
+				})
+				Expect(db.Migrator().HasTable("test_users")).To(BeTrue())
+
+				// Second CreateDb against the same database must tolerate no-change.
+				db2, err := util.CreateDb(cfg)
+				Expect(err).ToNot(HaveOccurred())
+				DeferCleanup(func() {
+					sqlDB, _ := db2.DB()
+					sqlDB.Close()
+				})
+				Expect(db2.Migrator().HasTable("test_users")).To(BeTrue())
 			})
 		})
 	})

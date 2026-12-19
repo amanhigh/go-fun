@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"sync"
 	"time"
 
 	"github.com/amanhigh/go-fun/common/util"
@@ -63,7 +64,7 @@ var _ = Describe("SBIManager", func() {
 
 		It("should skip download if file already exists", func() {
 			// Create test file first
-			err := os.WriteFile(filepath.Join(testDir, tax.SBI_RATES_FILENAME), []byte(testCSV), util.DEFAULT_PERM)
+			err := os.WriteFile(filepath.Join(testDir, tax.SBI_RATES_FILENAME), []byte(testCSV), util.DEFAULT_PERM) //nolint:gosec // fixture
 			Expect(err).ToNot(HaveOccurred())
 
 			// Expect no client calls since file exists
@@ -133,6 +134,37 @@ var _ = Describe("SBIManager", func() {
 		})
 
 		Context("When weekend/holiday with zero TTBuy rate", func() {
+			Context("When exact date has zero TTBuy rate", func() {
+				var (
+					requestedDate = time.Date(2024, 1, 24, 0, 0, 0, 0, time.UTC)
+					closestDate   = time.Date(2024, 1, 23, 0, 0, 0, 0, time.UTC)
+					expectedRate  = 82.50
+					rate          float64
+					err           common.HttpError
+				)
+
+				BeforeEach(func() {
+					// Exact-date record exists but has zero TTBuy (weekend/holiday)
+					zeroRecord := tax.SbiRate{Date: "2024-01-24", TTBuy: 0, TTSell: 0}
+					mockExchange.EXPECT().GetRecordsForTicker(ctx, "2024-01-24").Return([]tax.SbiRate{zeroRecord}, nil)
+
+					// Previous non-zero record is available via fallback
+					closestRecord := tax.SbiRate{Date: "2024-01-23", TTBuy: expectedRate, TTSell: 83.50}
+					mockExchange.EXPECT().GetAllRecords(ctx).Return([]tax.SbiRate{closestRecord}, nil)
+
+					rate, err = sbiManager.GetTTBuyRate(ctx, requestedDate)
+				})
+
+				It("should fall through to previous non-zero rate with ClosestDateError", func() {
+					Expect(rate).To(Equal(expectedRate))
+
+					closestErr, ok := err.(tax.ClosestDateError)
+					Expect(ok).To(BeTrue())
+					Expect(closestErr.GetRequestedDate()).To(Equal(requestedDate))
+					Expect(closestErr.GetClosestDate()).To(Equal(closestDate))
+				})
+			})
+
 			It("should skip zero rates and use previous non-zero rate", func() {
 				// Scenario: Request rate for Monday (2022-05-02) after weekend
 				// Weekend Saturday has TTBuy=0 (no forex trading)
@@ -337,6 +369,95 @@ var _ = Describe("SBIManager", func() {
 			Expect(err).ToNot(HaveOccurred())
 			Expect(result.Rate).To(Equal(82.10))
 			Expect(result.ActualDate).To(Equal(time.Date(2023, 12, 31, 0, 0, 0, 0, time.UTC)))
+		})
+
+		Context("Concurrent first calls", func() {
+			var (
+				inputDate    = time.Date(2024, 2, 20, 0, 0, 0, 0, time.UTC)
+				expectedRate tax.MonthEndRate
+				results      []tax.MonthEndRate
+				errs         []common.HttpError
+			)
+
+			BeforeEach(func() {
+				expectedRate = tax.MonthEndRate{
+					Rate:       82.75,
+					ActualDate: time.Date(2024, 1, 31, 0, 0, 0, 0, time.UTC),
+					PDFFile:    "https://sbi.com/jan31.pdf",
+				}
+				mockExchange.EXPECT().GetAllRecords(ctx).Return(allRates, nil).Once()
+
+				results = make([]tax.MonthEndRate, 10)
+				errs = make([]common.HttpError, 10)
+
+				var wg sync.WaitGroup
+				for i := range 10 {
+					wg.Add(1)
+					go func(idx int) {
+						defer wg.Done()
+						results[idx], errs[idx] = sbiManager.GetLastMonthEndRate(ctx, inputDate)
+					}(i)
+				}
+				wg.Wait()
+			})
+
+			It("should return the expected preceding-month rate to every caller with no errors", func() {
+				Expect(results[0]).To(Equal(expectedRate))
+				Expect(errs[0]).ToNot(HaveOccurred())
+				Expect(results[1]).To(Equal(expectedRate))
+				Expect(errs[1]).ToNot(HaveOccurred())
+				Expect(results[2]).To(Equal(expectedRate))
+				Expect(errs[2]).ToNot(HaveOccurred())
+				Expect(results[3]).To(Equal(expectedRate))
+				Expect(errs[3]).ToNot(HaveOccurred())
+				Expect(results[4]).To(Equal(expectedRate))
+				Expect(errs[4]).ToNot(HaveOccurred())
+				Expect(results[5]).To(Equal(expectedRate))
+				Expect(errs[5]).ToNot(HaveOccurred())
+				Expect(results[6]).To(Equal(expectedRate))
+				Expect(errs[6]).ToNot(HaveOccurred())
+				Expect(results[7]).To(Equal(expectedRate))
+				Expect(errs[7]).ToNot(HaveOccurred())
+				Expect(results[8]).To(Equal(expectedRate))
+				Expect(errs[8]).ToNot(HaveOccurred())
+				Expect(results[9]).To(Equal(expectedRate))
+				Expect(errs[9]).ToNot(HaveOccurred())
+			})
+		})
+
+		Context("Retry after failure", func() {
+			var (
+				inputDate    = time.Date(2024, 2, 20, 0, 0, 0, 0, time.UTC)
+				expectedRate tax.MonthEndRate
+				firstResult  tax.MonthEndRate
+				firstErr     common.HttpError
+				secondResult tax.MonthEndRate
+				secondErr    common.HttpError
+			)
+
+			BeforeEach(func() {
+				expectedRate = tax.MonthEndRate{
+					Rate:       82.75,
+					ActualDate: time.Date(2024, 1, 31, 0, 0, 0, 0, time.UTC),
+					PDFFile:    "https://sbi.com/jan31.pdf",
+				}
+				mockExchange.EXPECT().GetAllRecords(ctx).Return(nil, common.NewServerError(errors.New("repository error"))).Once()
+				mockExchange.EXPECT().GetAllRecords(ctx).Return(allRates, nil).Once()
+
+				firstResult, firstErr = sbiManager.GetLastMonthEndRate(ctx, inputDate)
+				secondResult, secondErr = sbiManager.GetLastMonthEndRate(ctx, inputDate)
+			})
+
+			It("should return an error on the first call", func() {
+				Expect(firstErr).To(HaveOccurred())
+				Expect(firstResult.Rate).To(Equal(0.0))
+				Expect(firstResult.ActualDate.IsZero()).To(BeTrue())
+			})
+
+			It("should retry and succeed on the second call", func() {
+				Expect(secondErr).ToNot(HaveOccurred())
+				Expect(secondResult).To(Equal(expectedRate))
+			})
 		})
 	})
 

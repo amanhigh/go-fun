@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"sync"
 	"time"
 
 	"github.com/amanhigh/go-fun/common/util"
@@ -27,10 +28,11 @@ type SBIManager interface {
 }
 
 type SBIManagerImpl struct {
-	client        clients.SBIClient
-	filePath      string
-	exchangeRepo  repository.ExchangeRepository
-	monthEndCache map[string]tax.MonthEndRate
+	client          clients.SBIClient
+	filePath        string
+	exchangeRepo    repository.ExchangeRepository
+	monthEndCacheMu sync.Mutex
+	monthEndCache   map[string]tax.MonthEndRate
 }
 
 func NewSBIManager(client clients.SBIClient, filePath string, exchangeRepo repository.ExchangeRepository) *SBIManagerImpl {
@@ -76,7 +78,7 @@ func (s *SBIManagerImpl) findExactRate(ctx context.Context, requestedDate time.T
 	if repoErr != nil {
 		return 0, common.NewServerError(repoErr)
 	}
-	if len(rateRecords) > 0 {
+	if len(rateRecords) > 0 && rateRecords[0].TTBuy > 0 {
 		return rateRecords[0].TTBuy, nil
 	}
 	return 0, tax.NewRateNotFoundError(requestedDate)
@@ -111,10 +113,13 @@ func (s *SBIManagerImpl) findClosestRate(rates []tax.SbiRate, requestedDate time
 // immediately preceding the month of the given date.
 //
 // On first call, it precomputes and caches all month-end rates for performance.
-// The cache is immutable after initialization, so no mutex is needed.
+// Initialization is mutex-protected; the published cache is immutable thereafter.
 //
 // Example: date=2024-02-20 → returns last rate from Jan 2024
 func (s *SBIManagerImpl) GetLastMonthEndRate(ctx context.Context, date time.Time) (tax.MonthEndRate, common.HttpError) {
+	s.monthEndCacheMu.Lock()
+	defer s.monthEndCacheMu.Unlock()
+
 	if s.monthEndCache == nil {
 		if err := s.buildMonthEndCache(ctx); err != nil {
 			return tax.MonthEndRate{}, err
@@ -125,7 +130,7 @@ func (s *SBIManagerImpl) GetLastMonthEndRate(ctx context.Context, date time.Time
 	precedingMonth := getPrecedingMonth(date)
 	cacheKey := fmt.Sprintf("%d-%02d", precedingMonth.Year(), precedingMonth.Month())
 
-	// Lookup in cache (no lock needed - immutable)
+	// Lookup in cache (mutex held; cache is immutable after initialization)
 	if cached, found := s.monthEndCache[cacheKey]; found {
 		log.Debug().
 			Time("InputDate", date).
@@ -146,7 +151,7 @@ func getPrecedingMonth(date time.Time) time.Time {
 }
 
 // buildMonthEndCache precomputes all month-end rates by grouping rates by month
-// and keeping the latest date in each month
+// and keeping the latest date in each month. Must be called with monthEndCacheMu held.
 func (s *SBIManagerImpl) buildMonthEndCache(ctx context.Context) common.HttpError {
 	rates, repoErr := s.exchangeRepo.GetAllRecords(ctx)
 	if repoErr != nil {
@@ -204,7 +209,7 @@ func (s *SBIManagerImpl) DownloadRates(ctx context.Context) (err common.HttpErro
 	}
 
 	// Write to file
-	if err1 := os.WriteFile(s.filePath, []byte(csvContent), util.DEFAULT_PERM); err1 != nil {
+	if err1 := os.WriteFile(s.filePath, []byte(csvContent), util.DEFAULT_PERM); err1 != nil { //nolint:gosec // DEFAULT_PERM (0644) intentional for local SBI rates file
 		return common.NewServerError(err1)
 	}
 
