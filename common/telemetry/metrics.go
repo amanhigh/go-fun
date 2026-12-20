@@ -24,7 +24,7 @@ func init() {
 Access Metrics with Path Params resolved
 */
 func AccessMetrics(c *gin.Context) (matchedPath string) {
-	matchedPath = c.Request.URL.String()
+	matchedPath = c.Request.URL.Path
 	for _, p := range c.Params {
 		matchedPath = strings.Replace(matchedPath, p.Value, ":"+p.Key, 1)
 	}

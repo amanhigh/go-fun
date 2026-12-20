@@ -98,6 +98,7 @@ func (g *GainsComputationManagerImpl) matchSellWithBuys(sellTrade tax.Trade, sel
 	// Update buy positions
 	buyPositions[sellTrade.Symbol] = updatedLots
 
+	// BUG: [MEDIUM] Floating-point subtraction can leave a positive residue and reject a fully matched fractional-share sale.
 	// Check if we have unmatched sell quantity
 	if remainingQuantity > 0 {
 		return nil, common.NewHttpError(fmt.Sprintf("insufficient buy quantity for sell trade: %s, remaining: %.2f", sellTrade.Symbol, remainingQuantity), http.StatusBadRequest)
@@ -123,6 +124,7 @@ func (g *GainsComputationManagerImpl) processFIFOMatching(sellTrade tax.Trade, s
 		gains = append(gains, gain)
 
 		// Update remaining quantities
+		// BUG: [HIGH] Partial sales reduce lot quantity without reducing its remaining commission, causing duplicate commission deductions on subsequent sales.
 		remainingQuantity -= quantityToMatch
 		lot.Quantity -= quantityToMatch
 
@@ -180,6 +182,7 @@ func (g *GainsComputationManagerImpl) createGainFromLot(sellTrade tax.Trade, sel
 func (g *GainsComputationManagerImpl) classifyGainType(buyDate, sellDate time.Time) string {
 	holdingPeriod := sellDate.Sub(buyDate)
 
+	// BUG: [HIGH] A fixed 730-day threshold can classify holdings spanning a leap day as LTCG before 24 calendar months have elapsed.
 	// Foreign stocks: 2 years = 730 days (accounting for potential leap years)
 	const (
 		foreignStockLTCGDays = 730

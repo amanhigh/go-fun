@@ -203,7 +203,7 @@ func (t *TickerManagerImpl) saveTickerData(data tax.StockData, ticker string) co
 	if marshalErr != nil {
 		return common.NewServerError(marshalErr)
 	}
-	if marshalErr = os.WriteFile(filePath, jsonData, util.DEFAULT_PERM); marshalErr != nil {
+	if marshalErr = os.WriteFile(filePath, jsonData, util.DEFAULT_PERM); marshalErr != nil { //nolint:gosec // DEFAULT_PERM (0644) intentional for local ticker JSON
 		return common.NewServerError(marshalErr)
 	}
 	return nil

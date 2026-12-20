@@ -2,6 +2,7 @@ package tools
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/rs/zerolog/log"
@@ -28,17 +29,18 @@ func RunOrFocus(title string) (err error) {
 }
 
 func FocusWindow(title string) (err error) {
-	err = HyperDispatch(fmt.Sprintf("focuswindow 'title:.*%v.*'", title))
+	selector := "title:.*" + title + ".*"
+	err = HyperDispatch(fmt.Sprintf("hl.dsp.focus({ window = %s })", strconv.Quote(selector)))
 	return
 }
 
 func FocusWorkspace(id int) (err error) {
-	err = HyperDispatch(fmt.Sprintf("workspace %v", id))
+	err = HyperDispatch(fmt.Sprintf("hl.dsp.focus({ workspace = %d })", id))
 	return
 }
 
 func FocusMonitor(id int) (err error) {
-	err = HyperDispatch(fmt.Sprintf("focusmonitor %v", id))
+	err = HyperDispatch(fmt.Sprintf("hl.dsp.focus({ monitor = %d })", id))
 	return
 }
 

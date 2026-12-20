@@ -1,8 +1,11 @@
 package tools
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
+	"os/exec"
+	"strings"
 
 	"github.com/bitfield/script"
 )
@@ -58,7 +61,14 @@ func GetActiveMonitor() (name string, err error) {
 }
 
 func HyperDispatch(cmd string) (err error) {
-	cmd = fmt.Sprintf("hyprctl dispatch %v", cmd)
-	_, err = script.Exec(cmd).String()
+	var output []byte
+	output, err = exec.CommandContext(context.Background(), "hyprctl", "dispatch", cmd).CombinedOutput()
+	if err != nil {
+		if trimmed := strings.TrimSpace(string(output)); trimmed != "" {
+			err = fmt.Errorf("hyprctl dispatch %q: %w: %s", cmd, err, trimmed)
+		} else {
+			err = fmt.Errorf("hyprctl dispatch %q: %w", cmd, err)
+		}
+	}
 	return
 }

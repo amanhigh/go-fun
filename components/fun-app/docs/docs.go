@@ -42,19 +42,13 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
-                        "type": "integer",
-                        "description": "Filter students by age",
-                        "name": "age",
-                        "in": "query"
-                    },
-                    {
                         "enum": [
                             "asc",
                             "desc"
                         ],
                         "type": "string",
                         "description": "Sort order",
-                        "name": "order",
+                        "name": "sort-order",
                         "in": "query"
                     },
                     {
@@ -109,9 +103,9 @@ const docTemplate = `{
                 ],
                 "responses": {
                     "201": {
-                        "description": "Id of created student",
+                        "description": "Created",
                         "schema": {
-                            "type": "string"
+                            "$ref": "#/definitions/fun.Student"
                         }
                     },
                     "400": {
@@ -245,8 +239,8 @@ const docTemplate = `{
                     }
                 ],
                 "responses": {
-                    "200": {
-                        "description": "DELETED",
+                    "204": {
+                        "description": "No Content",
                         "schema": {
                             "type": "string"
                         }
@@ -368,7 +362,6 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "createdBy": {
-                    "description": "TODO: Use a base GORM repository for common fields?",
                     "type": "string"
                 },
                 "gender": {

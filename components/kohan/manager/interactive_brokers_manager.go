@@ -407,6 +407,7 @@ func (m *InteractiveBrokersManagerImpl) parseDividendRecord(record []string, tax
 		Amount: amount,
 	}
 
+	// BUG: [HIGH] Multiple dividends sharing one symbol and date consume the aggregated withholding tax on the first dividend, so later dividends fail with a missing-tax error and abort the statement.
 	if !MatchDividendWithTax(dividend, taxMap) {
 		return tax.Dividend{}, &missingWithholdingTaxError{symbol: symbol, date: date}
 	}

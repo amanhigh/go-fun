@@ -34,7 +34,7 @@ var _ = Describe("TradeRepository", func() {
 
 		// Create test file
 		tradeFile = filepath.Join(testDir, "trades.csv")
-		err = os.WriteFile(tradeFile, []byte(testCSV), util.DEFAULT_PERM)
+		err = os.WriteFile(tradeFile, []byte(testCSV), util.DEFAULT_PERM) //nolint:gosec // fixture
 		Expect(err).ToNot(HaveOccurred())
 
 		tradeRepo = repository.NewTradeRepository(tradeFile)
@@ -84,7 +84,7 @@ var _ = Describe("TradeRepository", func() {
 
 		It("should handle malformed CSV", func() {
 			malformedFile := filepath.Join(testDir, "malformed.csv")
-			err := os.WriteFile(malformedFile, []byte("invalid,csv"), util.DEFAULT_PERM)
+			err := os.WriteFile(malformedFile, []byte("invalid,csv"), util.DEFAULT_PERM) //nolint:gosec // fixture
 			Expect(err).ToNot(HaveOccurred())
 
 			invalidRepo := repository.NewTradeRepository(malformedFile)
@@ -94,7 +94,7 @@ var _ = Describe("TradeRepository", func() {
 
 		It("should handle empty file", func() {
 			emptyFile := filepath.Join(testDir, "empty.csv")
-			err := os.WriteFile(emptyFile, []byte(""), util.DEFAULT_PERM)
+			err := os.WriteFile(emptyFile, []byte(""), util.DEFAULT_PERM) //nolint:gosec // fixture
 			Expect(err).ToNot(HaveOccurred())
 
 			emptyRepo := repository.NewTradeRepository(emptyFile)
@@ -113,7 +113,7 @@ var _ = Describe("TradeRepository", func() {
 			Expect(records1).ToNot(BeEmpty())
 
 			// Modify file to invalid content
-			writeErr := os.WriteFile(tradeFile, []byte("invalid,csv"), util.DEFAULT_PERM)
+			writeErr := os.WriteFile(tradeFile, []byte("invalid,csv"), util.DEFAULT_PERM) //nolint:gosec // fixture
 			Expect(writeErr).ToNot(HaveOccurred())
 
 			// Second call should return cached data

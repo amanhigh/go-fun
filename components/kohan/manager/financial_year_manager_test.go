@@ -105,6 +105,10 @@ var _ = Describe("FinancialYearManager", func() {
 			Expect(filtered[0].Amount).To(Equal(100.0)) // Jan 1st
 			Expect(filtered[1].Amount).To(Equal(200.0)) // Jun 15th
 			Expect(filtered[2].Amount).To(Equal(300.0)) // Dec 31st
+			// Input slice order must be unchanged (FilterUS must not sort in place)
+			Expect(testRecords[0].Amount).To(Equal(300.0))
+			Expect(testRecords[1].Amount).To(Equal(100.0))
+			Expect(testRecords[2].Amount).To(Equal(200.0))
 		})
 	})
 })

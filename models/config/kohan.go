@@ -24,9 +24,9 @@ type DariusConfig struct {
 }
 
 type KohanConfig struct {
-	Tax            TaxConfig
-	Barkat         BarkatConfig
-	Server         HttpServerConfig
+	Tax    TaxConfig
+	Barkat BarkatConfig
+	Server HttpServerConfig
 }
 
 // BarkatConfig defines configuration for the Barkat Journal Explorer

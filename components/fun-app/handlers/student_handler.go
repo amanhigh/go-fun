@@ -41,7 +41,7 @@ type StudentHandlerImpl struct {
 // @Accept json
 // @Produce json
 // @Param request body fun.StudentRequest true "Student Request"
-// @Success 201 {string} string "Id of created student"
+// @Success 201 {object} fun.Student
 // @Failure 400 {string} string "Bad Request"
 // @Failure 500 {string} string "Internal Server Error"
 // @Router /student [post]
@@ -89,10 +89,11 @@ func (ph *StudentHandlerImpl) CreateStudent(c *gin.Context) {
 func (ph *StudentHandlerImpl) GetStudent(c *gin.Context) {
 	var path fun.StudentPath
 
-	ctx, span := ph.Tracer.Start(c.Request.Context(), "GetStudent.Handler", trace.WithAttributes(attribute.String("id", path.Id)))
+	ctx, span := ph.Tracer.Start(c.Request.Context(), "GetStudent.Handler")
 	defer span.End()
 
 	util.UnwrapRequest(c, nil, &path, nil, func(c *gin.Context) {
+		span.SetAttributes(attribute.String("id", path.Id))
 		if student, err := ph.Manager.GetStudent(ctx, path.Id); err == nil {
 			c.JSON(http.StatusOK, student)
 		} else {
@@ -113,8 +114,7 @@ func (ph *StudentHandlerImpl) GetStudent(c *gin.Context) {
 // @Produce json
 // @Param name query string false "Filter students by name"
 // @Param gender query string false "Filter students by gender"
-// @Param age query int false "Filter students by age"
-// @Param order query string false "Sort order" Enums(asc, desc)
+// @Param sort-order query string false "Sort order" Enums(asc, desc)
 // @Param sort_by query string false "Sort by" Enums(name, gender, age)
 // @Success 200 {object} fun.StudentList
 // @Failure 500 {string} string "Internal Server Error"
@@ -155,10 +155,11 @@ func (ph *StudentHandlerImpl) ListStudents(c *gin.Context) {
 func (ph *StudentHandlerImpl) ListStudentAudit(c *gin.Context) {
 	var path fun.StudentPath
 
-	ctx, span := ph.Tracer.Start(c.Request.Context(), "ListStudentAudit.Handler", trace.WithAttributes(attribute.String("id", path.Id)))
+	ctx, span := ph.Tracer.Start(c.Request.Context(), "ListStudentAudit.Handler")
 	defer span.End()
 
 	if err := c.ShouldBindUri(&path); err == nil {
+		span.SetAttributes(attribute.String("id", path.Id))
 		if auditList, err := ph.Manager.ListStudentAudit(ctx, path.Id); err == nil {
 			c.JSON(http.StatusOK, auditList)
 		} else {
@@ -214,7 +215,7 @@ func (ph *StudentHandlerImpl) UpdateStudent(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param id path string true "Student ID"
-// @Success 200 {string} string "DELETED"
+// @Success 204 {string} string "No Content"
 // @Failure 404 {string} string "Not Found"
 // @Failure 500 {string} string "Internal Server Error"
 // @Router /student/{id} [delete]

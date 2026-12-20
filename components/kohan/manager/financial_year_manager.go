@@ -45,14 +45,6 @@ func (f *FinancialYearManagerImpl[T]) FilterUS(_ context.Context, records []T, y
 	fyStart := time.Date(year, 1, 1, 0, 0, 0, 0, time.UTC)
 	fyEnd := time.Date(year, 12, 31, 23, 59, 59, 0, time.UTC)
 
-	// Sort Records based on date
-	sort.SliceStable(records, func(i, j int) bool {
-		// Ignore errors for sorting, handle them during filtering
-		dateI, _ := records[i].GetDate()
-		dateJ, _ := records[j].GetDate()
-		return dateI.Before(dateJ)
-	})
-
 	for _, record := range records {
 		date, err := record.GetDate()
 		if err != nil {
@@ -63,5 +55,14 @@ func (f *FinancialYearManagerImpl[T]) FilterUS(_ context.Context, records []T, y
 			filtered = append(filtered, record)
 		}
 	}
+
+	// Sort filtered records based on date without mutating the caller's slice.
+	sort.SliceStable(filtered, func(i, j int) bool {
+		// Ignore errors for sorting, handle them during filtering
+		dateI, _ := filtered[i].GetDate()
+		dateJ, _ := filtered[j].GetDate()
+		return dateI.Before(dateJ)
+	})
+
 	return filtered, nil
 }

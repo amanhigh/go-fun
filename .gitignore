@@ -80,3 +80,7 @@ svg-inkscape
 
 /processed
 /.opencode
+
+# Python
+__pycache__/
+*.pyc

@@ -1,6 +1,6 @@
 package common
 
-// Custom Name Validator for alphanum and _,-
+// Custom Name Validator for alphanum, space and -
 import (
 	"regexp"
 
@@ -19,7 +19,7 @@ var matcherMap = map[string]*regexp.Regexp{
 	Validate Student Name
 
 Checks if Name is AlphaNum.
-Allowed Chars -,_
+Allowed Chars alphanumeric, hyphen and space
 */
 func NameValidator(fl validator.FieldLevel) (check bool) {
 	/* Extract Entity Name */

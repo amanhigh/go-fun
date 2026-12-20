@@ -1,21 +1,129 @@
-# Arch Linux Prepration Script
+#!/usr/bin/env bash
+# Arch Linux Preparation Script
 # ------------------ RUN ------------------
 # pacman -Sy git; git clone https://github.com/amanhigh/go-fun;
-# cd go-fun/components/learn/tools/arch; ./prepare.sh /dev/sdx y; ./setup.sh
+# cd go-fun/components/learn/tools/arch; ./prepare.sh n --root /dev/sdz2 --efi /dev/sdz1; ./setup.sh
 
-if [ $# -ne 2 ]; then
-  # Input Partition Names
-  echo -en "\033[1;31m Usage:  $0 <Disk Name: /dev/sda> <Encrypt (y/N)> \033[0m \n";
-  echo -en "\033[1;33m Disk Layout \033[0m \n";
-  parted -l
+# ------------------ Usage / Parser ------------------
+usage() {
+  cat <<'EOF'
+Arch Linux Preparation Script
+
+Usage: prepare.sh <y|n> --root <partition> --efi <partition>
+       prepare.sh <y|n> --disk <disk>
+
+  <y|n>       Encrypt the root partition with LUKS (y) or leave it plain (n).
+              Required.
+  --root      Root (btrfs) partition. Used with --efi.
+  --efi       EFI system partition. Used with --root.
+  --disk      Whole disk to prepare. Used instead of --root and --efi.
+  -h, --help  Show this help and exit.
+
+--root/--efi mounts the existing layout writable and skips preparation.
+--disk prepares the whole disk; preparation steps ask first; EFI 1, root 2.
+
+A partition is /dev/sdz2, /dev/disk/by-uuid/1111-2222 or UUID=1111-2222.
+
+All ids above are dummies; use the ids of your machine (lsblk -f, findmnt, blkid).
+EOF
+}
+
+# Usage errors print the help on stderr and exit non zero.
+die() {
+  echo "prepare.sh: $*" >&2
+  usage >&2
   exit 1
+}
+
+# Canonical device path. UUID= is normalised to its by-uuid link, which must
+# exist, so an unknown UUID fails. A direct path is canonicalised with readlink
+# -f, which tolerates a missing final node under an existing /dev directory, so
+# a blank disk can still be selected before its partitions exist.
+# A failure dies here, so callers must propagate the failed substitution.
+resolve_device() {
+  local path=$1 resolved
+  case $path in
+    UUID=*) path=/dev/disk/by-uuid/${path#UUID=} ;;
+  esac
+  case $path in
+    /dev/disk/by-uuid/*) resolved=$(readlink -e -- "$path") ;;
+    *) resolved=$(readlink -f -- "$path") ;;
+  esac
+  [ -n "$resolved" ] || die "$1 does not resolve to a device"
+  printf '%s\n' "$resolved"
+}
+
+# Help is only accepted on its own: no arguments, or a single -h/--help.
+if [[ $# -eq 0 || ( $# -eq 1 && ( $1 == -h || $1 == --help ) ) ]]; then
+  usage
+  exit 0
 fi
 
-disk=$1
-encrypt=$2
+encrypt=""
+root=""
+efi=""
+disk=""
 
-echo -en "\033[1;32m Disk: $disk, Encrypt: $encrypt \033[0m \n";
-parted $disk print
+while [ "$#" -gt 0 ]; do
+  case $1 in
+    -h|--help)
+      die "$1 must be used alone"
+      ;;
+    --root|--efi|--disk)
+      [ "$#" -ge 2 ] && [ -n "$2" ] || die "$1 requires a value"
+      case $1 in
+        --root) [ -z "$root" ] || die "duplicate --root"; root=$2 ;;
+        --efi) [ -z "$efi" ] || die "duplicate --efi"; efi=$2 ;;
+        --disk) [ -z "$disk" ] || die "duplicate --disk"; disk=$2 ;;
+      esac
+      shift 2
+      ;;
+    -*)
+      die "unknown option $1"
+      ;;
+    *)
+      [ -z "$encrypt" ] || die "unexpected argument $1, expected a single 'y' or 'n'"
+      encrypt=$1
+      shift
+      ;;
+  esac
+done
+
+case $encrypt in
+  y|n) ;;
+  "") die "missing <y|n> argument" ;;
+  *) die "invalid <y|n> argument $encrypt" ;;
+esac
+
+# Exactly one input mode: whole disk, or both mount partitions. Validation runs
+# before any probe or prompt so a bad invocation never touches a device.
+if [ -n "$disk" ]; then
+  { [ -z "$root" ] && [ -z "$efi" ]; } || die "--disk cannot be combined with --root or --efi"
+else
+  [ -n "$root" ] || die "missing --root partition"
+  [ -n "$efi" ] || die "missing --efi partition"
+fi
+
+# ==================== Device Resolution ====================
+# Inputs are resolved once, before any write, so a repartition cannot invalidate
+# the captured paths. Disk mode canonicalises the disk, then derives the mount
+# partitions: they may not exist yet, so they are never resolved.
+if [ -n "$disk" ]; then
+  disk=$(resolve_device "$disk") || exit $?
+  case $disk in
+    *[0-9]) boot=${disk}p1; root=${disk}p2 ;;
+    *) boot=${disk}1; root=${disk}2 ;;
+  esac
+else
+  root=$(resolve_device "$root") || exit $?
+  boot=$(resolve_device "$efi") || exit $?
+fi
+
+orig_root=$root
+
+# ==================== Operational Body ====================
+echo -en "\033[1;32m Root: $root, Boot: $boot, Disk: $disk, Encrypt: $encrypt \033[0m \n";
+[ -n "$disk" ] && parted "$disk" print
 
 ################## Basics #####################
 # Ctrl+d to exit anywhere
@@ -34,95 +142,153 @@ timedatectl
 ################## Disk Setup #####################
 # TASK: LVM Setup
 
-## Format ##
-boot=${disk}1
-root=${disk}2
-orig_root=${disk}2
-
-echo -en "\033[1;33m Partition $disk (y/N) ?\033[0m \n";
-read confirm
-if [ "$confirm" == 'y' ]; then
-  # Partition
-  echo -en "\033[1;34m Partitioning $disk \033[0m \n";
-  parted $disk mklabel gpt
-  parted $disk mkpart primary fat32 1MiB 301MiB
-  parted $disk set 1 esp on
-  parted $disk mkpart primary btrfs 301MiB 100%
-  parted $disk print
-else
-  echo -en "\033[1;34m Skipping Disk Partitioning \033[0m \n";
-fi
-
-echo -en "\033[1;33m Format $disk (y/N) ?\033[0m \n";
-read confirm
-if [ "$confirm" == 'y' ]; then
-  # Format EFI using FAT32
-  mkfs.fat -F32 $boot -n BOOT
-  
-  if [ "$encrypt" == 'y' ]; then
-    # Encrypt Root Partition
-    # --type luks2 has Limited Support in Grub
-    cryptsetup luksFormat --type luks1 $root
-    cryptsetup open $root cryptroot
-    root=/dev/mapper/cryptroot
+# Mount-only (--root/--efi) reuses an existing layout, so nothing is
+# partitioned, formatted or created. Only --disk prepares storage.
+format="n"
+if [ -n "$disk" ]; then
+  echo -en "\033[1;33m Partition $disk (y/N) ?\033[0m \n";
+  read confirm
+  if [ "$confirm" == 'y' ]; then
+    echo -en "\033[1;34m Partitioning $disk \033[0m \n";
+    parted "$disk" mklabel gpt || exit $?
+    parted "$disk" mkpart primary fat32 1MiB 301MiB || exit $?
+    parted "$disk" set 1 esp on || exit $?
+    parted "$disk" mkpart primary btrfs 301MiB 100% || exit $?
+    parted "$disk" print
+  else
+    echo -en "\033[1;34m Skipping Disk Partitioning \033[0m \n";
   fi
 
-  #Normal Format on Crypt Root
-  mkfs.btrfs $root -L ROOT
+  ## Format ##
+  echo -en "\033[1;33m Format $boot and $root (y/N) ?\033[0m \n";
+  read format
+  if [ "$format" == 'y' ]; then
+    mkfs.fat -F32 "$boot" -n BOOT || exit $?
+
+    if [ "$encrypt" == 'y' ]; then
+      # --type luks2 has Limited Support in Grub
+      cryptsetup luksFormat --type luks1 "$root" || exit $?
+    fi
+  else
+    echo -en "\033[1;34m Skipping Disk Formatting \033[0m \n";
+  fi
+else
+  echo -en "\033[1;34m Mount Only: Skipping Partitioning and Formatting \033[0m \n";
+fi
+
+## Unlock ##
+# A failed unlock stops here, so root never points at a mapper that did not open.
+if [ "$encrypt" == 'y' ]; then
+  # BUG: [HIGH] An existing cryptroot mapping is reused without verifying its backing device, potentially formatting or mounting the wrong partition.
+  [ -e /dev/mapper/cryptroot ] || cryptsetup open "$root" cryptroot || exit $?
+  root=/dev/mapper/cryptroot
+fi
+
+## Format Root ##
+# Confirmed formatting continues after unlocking.
+if [ "$format" == 'y' ]; then
+  mkfs.btrfs "$root" -L ROOT || exit $?
   #swapon /dev/sda3
 
-  # Subpartitions
-  echo -en "\033[1;33m Creating Sub Partitions (Any Key to Continue) \033[0m \n";
-  read
-  mountpoint -q /mnt || mount $root /mnt
-  btrfs sub cr /mnt/@
-  btrfs sub cr /mnt/@home
-  btrfs sub cr /mnt/@log
-  btrfs sub cr /mnt/@snapshots
-else
-    echo -en "\033[1;34m Skipping Disk Formatting \033[0m \n";
-    if [ "$encrypt" == 'y' ]; then
-      [ ! -e /dev/mapper/cryptroot ] && cryptsetup open $root cryptroot; root=/dev/mapper/cryptroot
-    fi
+  echo -en "\033[1;34m Creating Sub Partitions \033[0m \n";
+  # A failed temp mount stops before any subvolume command runs.
+  # BUG: [HIGH] An existing /mnt mount bypasses mounting the selected root, allowing subvolume creation on an unrelated filesystem.
+  mountpoint -q /mnt || mount "$root" /mnt || exit $?
+  btrfs sub cr /mnt/@ || exit $?
+  btrfs sub cr /mnt/@home || exit $?
+  btrfs sub cr /mnt/@log || exit $?
+  btrfs sub cr /mnt/@snapshots || exit $?
 fi
 
 echo -en "\033[1;33m Mounting Drives \033[0m \n";
-read
 # Mount ROOT at Subvolume @
-mountpoint -q /mnt && umount /mnt
-mountpoint -q /mnt || mount -o subvol=@ $root /mnt
+# A temporary mount from the formatting step is unmounted first, before the remount.
+if mountpoint -q /mnt; then
+  umount /mnt || exit $?
+fi
+mountpoint -q /mnt || mount -o subvol=@ "$root" /mnt || exit $?
 
-# Create directory for each partitions and subvolumes:
-mkdir -p /mnt/{root,etc,boot/efi,home,var/log,.snapshots}
+# Create directory for each partitions and subvolumes (fresh disk only):
+if [ -n "$disk" ]; then
+  mkdir -p /mnt/{root,etc,boot/efi,home,var/log,.snapshots}
+fi
 
+# Each mount stops the script on failure; successful mounts are required for later writes.
 MOUNT_OPT="defaults,noatime,discard=async,ssd,space_cache,compress=zstd"
-mountpoint -q /mnt/home || mount -o $MOUNT_OPT,subvol=@home $root /mnt/home
-mountpoint -q /mnt/var/log || mount -o $MOUNT_OPT,subvol=@log $root /mnt/var/log
-mountpoint -q /mnt/.snapshots || mount -o $MOUNT_OPT,subvol=@snapshots $root /mnt/.snapshots
-mountpoint -q /mnt/boot/efi || mount $boot /mnt/boot/efi
+mountpoint -q /mnt/home || mount -o $MOUNT_OPT,subvol=@home "$root" /mnt/home || exit $?
+mountpoint -q /mnt/var/log || mount -o $MOUNT_OPT,subvol=@log "$root" /mnt/var/log || exit $?
+mountpoint -q /mnt/.snapshots || mount -o $MOUNT_OPT,subvol=@snapshots "$root" /mnt/.snapshots || exit $?
+mountpoint -q /mnt/boot/efi || mount "$boot" /mnt/boot/efi || exit $?
 findmnt -R -M /mnt
 
 # Crypt File
-if [ "$encrypt" == 'y' ] && [ ! -f /mnt/root/crypt.keyfile ]; then
-    echo -en "\033[1;34m Generating Crypt File \033[0m \n";
-    dd bs=512 count=4 if=/dev/random of=/mnt/root/crypt.keyfile iflag=fullblock
-    chmod 000 /mnt/root/crypt.keyfile
-    cryptsetup luksAddKey ${orig_root} /mnt/root/crypt.keyfile
-    
-    echo -en "\033[1;34m LUKS header backup \033[0m \n";
-    cryptsetup luksHeaderBackup ${orig_root} --header-backup-file /mnt/root/lukshdr.img
+# Both modes report the keyfile; only --disk offers generating a missing one.
+if [ "$encrypt" == 'y' ]; then
+  if [ -f /mnt/root/crypt.keyfile ]; then
+    echo -en "\033[1;34m Keyfile: present \033[0m \n";
+  else
+    echo -en "\033[1;34m Keyfile: missing \033[0m \n";
+  fi
 fi
 
-echo -en "\033[1;33m Generate Fstab (y/N) ? \033[0m \n";
-read confirm
-if [ "$confirm" == 'y' ]; then
-  cp /mnt/etc/fstab /mnt/etc/fstab.bkp || true
-  genfstab -U /mnt > /mnt/etc/fstab
-  cat /mnt/etc/fstab
-  echo -en "\033[1;34m Diff Backup:/mnt/etc/fstab.bkp \033[0m \n";
-  [ -e /mnt/etc/fstab.bkp ] && diff /mnt/etc/fstab /mnt/etc/fstab.bkp
+if [ "$encrypt" == 'y' ] && [ -n "$disk" ] && [ ! -f /mnt/root/crypt.keyfile ]; then
+  echo -en "\033[1;33m Generate Crypt File (y/N) ?\033[0m \n";
+  read confirm
+  if [ "$confirm" == 'y' ]; then
+    echo -en "\033[1;34m Generating Crypt File \033[0m \n";
+    dd bs=512 count=4 if=/dev/random of=/mnt/root/crypt.keyfile iflag=fullblock || exit $?
+    chmod 000 /mnt/root/crypt.keyfile || exit $?
+    cryptsetup luksAddKey "${orig_root}" /mnt/root/crypt.keyfile || exit $?
+
+    echo -en "\033[1;34m LUKS header backup \033[0m \n";
+    cryptsetup luksHeaderBackup "${orig_root}" --header-backup-file /mnt/root/lukshdr.img || exit $?
+  else
+    echo -en "\033[1;34m Skipping Crypt File \033[0m \n";
+  fi
+fi
+
+if [ -n "$disk" ]; then
+  echo -en "\033[1;33m Generate Fstab (y/N) ?\033[0m \n";
+  read confirm
+  if [ "$confirm" == 'y' ]; then
+    # Generated into a same-directory temp file and renamed, so a partial file
+    # never becomes fstab; the trap cleans the temp file when a step fails.
+    fstab=/mnt/etc/fstab
+    fstab_tmp=$(mktemp "$fstab.XXXXXX") || exit $?
+    trap 'rm -f "$fstab_tmp"' EXIT
+
+    genfstab -U /mnt > "$fstab_tmp" || exit $?
+
+    # Backed up before replacement; an existing fstab keeps its mode, a fresh one gets 0644.
+    if [ -e "$fstab" ]; then
+      cp "$fstab" "$fstab.bkp" || exit $?
+      chmod --reference="$fstab" "$fstab_tmp" || exit $?
+    else
+      chmod 0644 "$fstab_tmp" || exit $?
+    fi
+
+    mv "$fstab_tmp" "$fstab" || exit $?
+    trap - EXIT
+
+    cat "$fstab"
+    echo -en "\033[1;34m Diff Backup:$fstab.bkp \033[0m \n";
+    if [ -e "$fstab.bkp" ]; then
+      diff "$fstab" "$fstab.bkp"
+      diff_status=$?
+      # diff reports differences with 1; anything higher is a real failure.
+      [ "$diff_status" -le 1 ] || exit $diff_status
+    fi
+  else
+    echo -en "\033[1;34m Skipping Fstab Generation \033[0m \n";
+  fi
 else
-  echo -en "\033[1;34m Skipping Fstab Generation \033[0m \n";
+  # Mount Only Report: state only, never repair.
+  echo -en "\033[1;34m Mount Only Report \033[0m \n";
+  if [ -f /mnt/etc/fstab ]; then
+    echo -en "\033[1;34m Fstab: present \033[0m \n";
+  else
+    echo -en "\033[1;34m Fstab: missing \033[0m \n";
+  fi
 fi
 
 ################## Useful Command #####################

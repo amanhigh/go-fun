@@ -44,7 +44,11 @@ type BaseService struct {
 }
 
 // Takes offset and limit as parameters and returns a query string.
+// An unset limit (0) is omitted so the server default applies.
 func (bs *BaseService) getPaginationParams(offset, limit int) (query string) {
+	if limit == 0 {
+		return "offset=" + strconv.Itoa(offset)
+	}
 	return "offset=" + strconv.Itoa(offset) + "&limit=" + strconv.Itoa(limit)
 }
 
