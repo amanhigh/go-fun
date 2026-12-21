@@ -43,7 +43,14 @@ func NewBrokerageManager(
 var _ BrokerageManager = (*BrokerageManagerImpl)(nil)
 
 func (m *BrokerageManagerImpl) ParseAndGenerate(ctx context.Context, year int) error {
+	// FIXME: #A Keep archived purchases available after an account closes. Requiring
+	// a new export from every broker every year blocks later sales at the receiving
+	// broker. Check coverage through confirmed closure, reconcile late credits and
+	// still reject gaps for active accounts. Replay overlapping exports only once.
 	brokers := []Broker{m.DW, m.IBKR}
+	// FIXME: #B Test ACATS across Dec 31/Jan 1 and Mar 31/Apr 1. A January
+	// distribution belongs to the new FA calendar year and the prior April's
+	// income year. The March completeness check must not extend FA valuations.
 	requiredDate := time.Date(year+1, tax.COVERAGE_CUTOFF_MONTH, tax.COVERAGE_CUTOFF_DAY, 0, 0, 0, 0, time.UTC)
 
 	var merged tax.BrokerageInfo
@@ -168,6 +175,9 @@ func sortTradesByDate(trades []tax.Trade) []tax.Trade {
 	sortedTrades := make([]tax.Trade, len(trades))
 	copy(sortedTrades, trades)
 
+	// FIXME: #B Preserve execution times or sequence IDs for same-day fills.
+	// Newest-first input survives a stable date sort. Test two buys at different
+	// prices followed by a partial sale after migration against the original fills.
 	sort.SliceStable(sortedTrades, func(i, j int) bool {
 		dateI, errI := time.Parse(time.DateOnly, sortedTrades[i].Date)
 		dateJ, errJ := time.Parse(time.DateOnly, sortedTrades[j].Date)

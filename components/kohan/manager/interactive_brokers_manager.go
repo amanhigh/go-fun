@@ -179,6 +179,9 @@ func (m *InteractiveBrokersManagerImpl) Parse(_ int) (tax.BrokerageInfo, error) 
 			return tax.BrokerageInfo{}, err
 		}
 
+		// FIXME: #B Validate statement start and end dates before merging files.
+		// A later end date hides missing months and overlapping exports can double
+		// count trades or dividends. Test a corrected statement and a missing period.
 		merged = mergeBrokerageInfo(merged, info)
 	}
 
@@ -195,6 +198,10 @@ func (m *InteractiveBrokersManagerImpl) parseRecords(records [][]string) (tax.Br
 	}
 
 	interests := m.parseInterest(records)
+	// FIXME: #A Capture Transfers separately from Trades. Pair incoming ACATS
+	// with the outgoing statement even when posting dates differ. A transfer
+	// price is not a purchase price. Test no gain on a same-owner custody move,
+	// then a real sale using the original lots. Flag unmatched transfers.
 	trades := m.parseTrades(records)
 	dividends, err := m.parseDividends(records)
 	if err != nil {

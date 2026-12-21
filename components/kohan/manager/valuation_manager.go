@@ -124,6 +124,10 @@ func (v *ValuationManagerImpl) AnalyzeValuation(ctx context.Context, tickerSymbo
 	}
 
 	// Step 2: Get opening positions (FirstPosition from Origin metadata, holding for Peak/Closing from Quantity)
+	// FIXME: #A Preserve one continuous holding for Schedule FA A3 across a
+	// custody change. Track each custodian's A2 balances separately, including
+	// cash. Test a transfer in transit at year-end against both statements:
+	// no duplicated units, no reset of FirstPosition and no invented sale proceeds.
 	firstPosition, holdingPosition, err := v.getOpeningPositions(ctx, tickerSymbol, year)
 	if err != nil {
 		return tax.Valuation{}, common.NewServerError(fmt.Errorf("failed to get opening position for %s: %w", tickerSymbol, err))
