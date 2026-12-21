@@ -179,6 +179,9 @@ func (m *InteractiveBrokersManagerImpl) Parse(_ int) (tax.BrokerageInfo, error) 
 			return tax.BrokerageInfo{}, err
 		}
 
+		// FIXME: #B Validate statement start and end dates before merging files.
+		// A later end date hides missing months and overlapping exports can double
+		// count trades or dividends. Test a corrected statement and a missing period.
 		merged = mergeBrokerageInfo(merged, info)
 	}
 
@@ -195,6 +198,10 @@ func (m *InteractiveBrokersManagerImpl) parseRecords(records [][]string) (tax.Br
 	}
 
 	interests := m.parseInterest(records)
+	// FIXME: #A Capture Transfers separately from Trades. Pair incoming ACATS
+	// with the outgoing statement even when posting dates differ. A transfer
+	// price is not a purchase price. Test no gain on a same-owner custody move,
+	// then a real sale using the original lots. Flag unmatched transfers.
 	trades := m.parseTrades(records)
 	dividends, err := m.parseDividends(records)
 	if err != nil {
@@ -380,6 +387,9 @@ func (m *InteractiveBrokersManagerImpl) parseDividends(records [][]string) ([]ta
 		dividends = append(dividends, dividend)
 	}
 
+	// BUG: #A Unconsumed withholding rows vanish here. A refund posted after
+	// ACATS can arrive on another date or statement with no matching dividend.
+	// Surface unmatched adjustments and link to the original event before filing.
 	return dividends, nil
 }
 
@@ -408,6 +418,9 @@ func (m *InteractiveBrokersManagerImpl) parseDividendRecord(record []string, tax
 	}
 
 	// BUG: [HIGH] Multiple dividends sharing one symbol and date consume the aggregated withholding tax on the first dividend, so later dividends fail with a missing-tax error and abort the statement.
+	// BUG: #A An otherwise valid dividend without a same-file, same-day tax row
+	// aborts the whole import. Test confirmed zero withholding separately from
+	// delayed tax. Preserve unresolved events for review without inventing a credit.
 	if !MatchDividendWithTax(dividend, taxMap) {
 		return tax.Dividend{}, &missingWithholdingTaxError{symbol: symbol, date: date}
 	}
@@ -439,6 +452,9 @@ func (m *InteractiveBrokersManagerImpl) buildTaxMap(records [][]string) map[stri
 		if _, ok := taxMap[symbol]; !ok {
 			taxMap[symbol] = make(map[string]float64)
 		}
+		// BUG: #A Abs turns refunds into extra withholding. A -25 charge and +5
+		// refund on the same day currently produce 30 instead of 20. Preserve signs
+		// and reconcile reversals even when a corrected amount arrives separately.
 		taxMap[symbol][date] += math.Abs(taxAmount)
 	}
 

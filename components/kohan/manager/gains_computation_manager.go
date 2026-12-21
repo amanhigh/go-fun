@@ -49,6 +49,10 @@ func (g *GainsComputationManagerImpl) ComputeGainsFromTrades(ctx context.Context
 	}
 
 	// Track buy positions by symbol using FIFO
+	// FIXME: #A Symbol alone cannot identify transferred lots when both accounts
+	// hold the same ETF. Link source and destination by security ID and transfer
+	// evidence. Test moving only some lots, retaining their original dates and
+	// remaining costs, then selling at each broker without consuming a lot twice.
 	buyPositions := make(map[string][]PositionLot)
 	var gains []tax.Gains
 
@@ -125,6 +129,9 @@ func (g *GainsComputationManagerImpl) processFIFOMatching(sellTrade tax.Trade, s
 
 		// Update remaining quantities
 		// BUG: [HIGH] Partial sales reduce lot quantity without reducing its remaining commission, causing duplicate commission deductions on subsequent sales.
+		// Regression: a 100-unit buy with a $10 fee sold in two halves currently
+		// allocates $5 then $10. Carry forward the unallocated fee so the sum equals
+		// the single-sale result, including when custody changes between sales.
 		remainingQuantity -= quantityToMatch
 		lot.Quantity -= quantityToMatch
 
@@ -148,6 +155,9 @@ func (g *GainsComputationManagerImpl) calculateQuantityToMatch(remainingQuantity
 // createGainFromLot creates a gain record from matching a sell trade with a buy lot
 func (g *GainsComputationManagerImpl) createGainFromLot(sellTrade tax.Trade, sellDate time.Time, lot PositionLot, quantityToMatch float64) tax.Gains {
 	// Calculate PNL for this matched portion
+	// FIXME: #B Rounded unit prices can disagree with execution totals. Reconcile
+	// each broker's gross or net cash convention with confirmations before allocating
+	// costs. Check that a commission included in cash is never deducted twice.
 	pnl := (sellTrade.USDPrice - lot.USDPrice) * quantityToMatch
 
 	// Commission allocation - proportional to quantity
@@ -162,6 +172,9 @@ func (g *GainsComputationManagerImpl) createGainFromLot(sellTrade tax.Trade, sel
 	pnl = util.RoundToDecimals(pnl, 2)
 	totalCommission = util.RoundToDecimals(totalCommission, 2)
 
+	// FIXME: #A Validate the applicable instrument and acquisition-date rules
+	// before using a generic holding period for foreign bond ETFs. Test lots on
+	// both sides of a rule change and preserve the original date across ACATS.
 	// Classify as STCG or LTCG (2-year rule for foreign stocks)
 	gainType := g.classifyGainType(lot.BuyDate, sellDate)
 
@@ -183,6 +196,8 @@ func (g *GainsComputationManagerImpl) classifyGainType(buyDate, sellDate time.Ti
 	holdingPeriod := sellDate.Sub(buyDate)
 
 	// BUG: [HIGH] A fixed 730-day threshold can classify holdings spanning a leap day as LTCG before 24 calendar months have elapsed.
+	// Test the day before, on and after the calendar anniversary, including
+	// leap years. Use the applicable inclusive or exclusive legal boundary.
 	// Foreign stocks: 2 years = 730 days (accounting for potential leap years)
 	const (
 		foreignStockLTCGDays = 730

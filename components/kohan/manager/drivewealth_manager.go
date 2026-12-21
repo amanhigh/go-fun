@@ -74,9 +74,15 @@ func (m *DriveWealthManagerImpl) parseSheets(f *excelize.File) (info tax.Brokera
 		return
 	}
 
+	// FIXME: #A Reconcile interest against signed cash movements and statement
+	// balances. A credit, reversal and repost can all appear positive in Income.
+	// Flag ambiguous cases instead of collapsing legitimate equal payments.
 	info.Interests = m.parseInterest(rows)
 	info.Dividends = m.parseDividends(rows)
 
+	// BUG: #A A dividend early in a month can certify unseen days, and a complete
+	// cash-only statement can fail. Use verified statement dates and test a March
+	// export ending mid-month as well as a full quarter without distributions.
 	// Derive CoverageThrough from parsed Dividend records only.
 	if info.CoverageThrough, err = deriveCoverageFromDividends(info.Dividends); err != nil {
 		return
@@ -139,6 +145,9 @@ func (m *DriveWealthManagerImpl) parseTrades(rows [][]string, commissionMap map[
 			continue
 		}
 
+		// FIXME: #A Reconcile parsed fills with the export before accepting opening
+		// lots. Report malformed rows with sheet and row number. Check outgoing ACATS
+		// against the activity ledger so a custody withdrawal cannot become a sale.
 		trade, err := m.parseTradeRow(row, commissionMap)
 		if err != nil {
 			continue
@@ -242,6 +251,9 @@ func (m *DriveWealthManagerImpl) parseDividends(rows [][]string) []tax.Dividend 
 		}
 	}
 
+	// BUG: #A A withholding refund or correction dated after its dividend is left
+	// in taxMap and disappears here. Retain unmatched signed adjustments for
+	// reconciliation, including a refund posted after transfer or in a later year.
 	return dividendEntries
 }
 
@@ -287,6 +299,8 @@ func (m *DriveWealthManagerImpl) parseCommissions(rows [][]string) map[string]fl
 	for _, row := range rows[1:] { // Skip header row
 		// Expected columns: Date(0), Time(1), Type(2), Amount(3), Account Balance(4), Comment(5)
 		if len(row) >= 6 && row[2] == "COMM" {
+			// BUG: #B Exports with a Currency column put the balance at index 5 and
+			// the comment at 6. Resolve headers for both layouts before using the fallback.
 			comment := row[5]
 			// Parse comment: "COMM Buy SYMBOL base=amount"
 			parts := strings.Fields(comment)
