@@ -72,6 +72,10 @@ func (m *BrokerageManagerImpl) ParseAndGenerate(ctx context.Context, year int) e
 		merged = mergeBrokerageInfo(merged, info)
 	}
 
+	// FIXME: #A A transfer-only period can fail this check or disappear behind
+	// earlier trades. Reconcile the sending cash debit, ACATS fee and receiving
+	// credit independently of income. Test a later residual payment and make
+	// sure a sweep balance and its underlying cash are not counted twice.
 	hasData := len(merged.Trades) > 0 || len(merged.Dividends) > 0 || len(merged.Interests) > 0
 	if !hasData {
 		return fmt.Errorf("no data found from any broker")
@@ -93,6 +97,10 @@ func (m *BrokerageManagerImpl) writeCSVs(ctx context.Context, info tax.Brokerage
 		return err
 	}
 
+	// FIXME: #A A single dividend date cannot distinguish December entitlement
+	// from January payment, broker posting and any different tax statement year.
+	// Retain source dates before export. Test a year-end payment across brokers
+	// against both reporting calendars without inventing a second distribution.
 	if err := m.createDividendFile(info.Dividends); err != nil {
 		return err
 	}
