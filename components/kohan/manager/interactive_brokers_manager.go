@@ -387,6 +387,9 @@ func (m *InteractiveBrokersManagerImpl) parseDividends(records [][]string) ([]ta
 		dividends = append(dividends, dividend)
 	}
 
+	// BUG: #A Unconsumed withholding rows vanish here. A refund posted after
+	// ACATS can arrive on another date or statement with no matching dividend.
+	// Surface unmatched adjustments and link to the original event before filing.
 	return dividends, nil
 }
 
@@ -415,6 +418,9 @@ func (m *InteractiveBrokersManagerImpl) parseDividendRecord(record []string, tax
 	}
 
 	// BUG: [HIGH] Multiple dividends sharing one symbol and date consume the aggregated withholding tax on the first dividend, so later dividends fail with a missing-tax error and abort the statement.
+	// BUG: #A An otherwise valid dividend without a same-file, same-day tax row
+	// aborts the whole import. Test confirmed zero withholding separately from
+	// delayed tax. Preserve unresolved events for review without inventing a credit.
 	if !MatchDividendWithTax(dividend, taxMap) {
 		return tax.Dividend{}, &missingWithholdingTaxError{symbol: symbol, date: date}
 	}
@@ -446,6 +452,9 @@ func (m *InteractiveBrokersManagerImpl) buildTaxMap(records [][]string) map[stri
 		if _, ok := taxMap[symbol]; !ok {
 			taxMap[symbol] = make(map[string]float64)
 		}
+		// BUG: #A Abs turns refunds into extra withholding. A -25 charge and +5
+		// refund on the same day currently produce 30 instead of 20. Preserve signs
+		// and reconcile reversals even when a corrected amount arrives separately.
 		taxMap[symbol][date] += math.Abs(taxAmount)
 	}
 

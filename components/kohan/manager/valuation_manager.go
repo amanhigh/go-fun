@@ -69,6 +69,10 @@ func (v *ValuationManagerImpl) GetYearlyValuationsUSD(ctx context.Context, year 
 		return nil, accErr
 	}
 
+	// FIXME: #A A missing or incomplete prior snapshot can silently omit an
+	// unchanged ETF when other tickers have trades. Reconcile opening units to
+	// the archived December close and transfer ledger. Test an in-kind move
+	// with no trades all year and a legacy export missing the moved security.
 	// Add carry-over tickers that don't have trades in target year
 	for _, account := range prevYearAccounts {
 		if account.Quantity > 0 && tradesByTicker[account.Symbol] == nil {
