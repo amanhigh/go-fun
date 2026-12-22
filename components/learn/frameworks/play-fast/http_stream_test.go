@@ -8,9 +8,9 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"time"
 
-	"github.com/amanhigh/go-fun/common/util"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"github.com/rs/zerolog/log"
@@ -135,25 +135,24 @@ func buildEvent(readBytes []byte) SseEvent {
 
 var _ = Describe("HttpStream", func() {
 	var (
-		srv          *http.Server
-		port         = 7080
-		url          = fmt.Sprintf("http://localhost:%d/stream", port)
+		srv          *httptest.Server
+		mux          *http.ServeMux
+		url          string
 		err          error
 		request      *http.Request
 		eventChannel chan SseEvent
 	)
 
 	BeforeEach(func() {
-		http.HandleFunc("/", handleRoot)
-		http.HandleFunc("/stream", stream)
-		srv = util.NewTestServer(fmt.Sprintf(":%d", port))
-		go srv.ListenAndServe()
+		mux = http.NewServeMux()
+		mux.HandleFunc("/", handleRoot)
+		mux.HandleFunc("/stream", stream)
+		srv = httptest.NewServer(mux)
+		url = srv.URL + "/stream"
 	})
 
 	AfterEach(func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
-		defer cancel()
-		srv.Shutdown(ctx)
+		srv.Close()
 	})
 
 	It("should stream events", func() {
