@@ -43,7 +43,14 @@ func NewBrokerageManager(
 var _ BrokerageManager = (*BrokerageManagerImpl)(nil)
 
 func (m *BrokerageManagerImpl) ParseAndGenerate(ctx context.Context, year int) error {
+	// FIXME: #A Keep archived purchases available after an account closes. Requiring
+	// a new export from every broker every year blocks later sales at the receiving
+	// broker. Check coverage through confirmed closure, reconcile late credits and
+	// still reject gaps for active accounts. Replay overlapping exports only once.
 	brokers := []Broker{m.DW, m.IBKR}
+	// FIXME: #B Test ACATS across Dec 31/Jan 1 and Mar 31/Apr 1. A January
+	// distribution belongs to the new FA calendar year and the prior April's
+	// income year. The March completeness check must not extend FA valuations.
 	requiredDate := time.Date(year+1, tax.COVERAGE_CUTOFF_MONTH, tax.COVERAGE_CUTOFF_DAY, 0, 0, 0, 0, time.UTC)
 
 	var merged tax.BrokerageInfo
@@ -65,6 +72,10 @@ func (m *BrokerageManagerImpl) ParseAndGenerate(ctx context.Context, year int) e
 		merged = mergeBrokerageInfo(merged, info)
 	}
 
+	// FIXME: #A A transfer-only period can fail this check or disappear behind
+	// earlier trades. Reconcile the sending cash debit, ACATS fee and receiving
+	// credit independently of income. Test a later residual payment and make
+	// sure a sweep balance and its underlying cash are not counted twice.
 	hasData := len(merged.Trades) > 0 || len(merged.Dividends) > 0 || len(merged.Interests) > 0
 	if !hasData {
 		return fmt.Errorf("no data found from any broker")
@@ -86,6 +97,10 @@ func (m *BrokerageManagerImpl) writeCSVs(ctx context.Context, info tax.Brokerage
 		return err
 	}
 
+	// FIXME: #A A single dividend date cannot distinguish December entitlement
+	// from January payment, broker posting and any different tax statement year.
+	// Retain source dates before export. Test a year-end payment across brokers
+	// against both reporting calendars without inventing a second distribution.
 	if err := m.createDividendFile(info.Dividends); err != nil {
 		return err
 	}
@@ -168,6 +183,9 @@ func sortTradesByDate(trades []tax.Trade) []tax.Trade {
 	sortedTrades := make([]tax.Trade, len(trades))
 	copy(sortedTrades, trades)
 
+	// FIXME: #B Preserve execution times or sequence IDs for same-day fills.
+	// Newest-first input survives a stable date sort. Test two buys at different
+	// prices followed by a partial sale after migration against the original fills.
 	sort.SliceStable(sortedTrades, func(i, j int) bool {
 		dateI, errI := time.Parse(time.DateOnly, sortedTrades[i].Date)
 		dateJ, errJ := time.Parse(time.DateOnly, sortedTrades[j].Date)

@@ -58,6 +58,11 @@ func (v *TaxValuationManagerImpl) ProcessValuations(ctx context.Context, valuati
 	}
 
 	// Calculate AmountPaid (mandatory - will be 0 if no dividends)
+	// FIXME: #A Reconcile gross distributions against both custodians before
+	// summing by ticker. Test a December record date, January payment to the
+	// old account and a later cash transfer. Count the distribution once, keep
+	// the withholding and preserve distinct same-day payments. Flag income for
+	// securities absent from the valuation set instead of silently dropping it.
 	dividendsByTicker := v.groupDividendsByTicker(dividends)
 	for i := range inrValuations {
 		inrValuations[i].AmountPaid = dividendsByTicker[inrValuations[i].Ticker]
